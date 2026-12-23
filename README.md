@@ -6,6 +6,8 @@
 
 程序为单个可执行文件，免安装，启动迅速，常驻托盘时资源占用极低。所有设置直接写入键盘，更换电脑后依然有效。
 
+<img src="assets/screenshot.png" width="800" alt="高级键页面">
+
 - 配置：四组配置切换与重命名
 - 触发性能：逐键触发行程、RT、死区，磁轴校准
 - 改键：默认层与 Fn1–Fn3 层
@@ -32,7 +34,7 @@ cargo build --release
 
 本项目为非官方项目，以 [MIT 协议](LICENSE)发布。界面使用 Slint，遵循 Slint Royalty-free License。Logo 版权归双子星官方所有，不在 MIT 协议范围内。
 
-[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.png)](https://slint.dev)
 
 ---
 
