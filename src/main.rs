@@ -8,6 +8,7 @@ mod lighting;
 mod macros;
 mod performance;
 mod settings;
+mod update;
 mod win;
 
 use hidapi::{HidDevice, HidError};
@@ -30,6 +31,7 @@ slint::slint! {
     export { LightingData } from "../ui/lighting.slint";
     export { MacrosData } from "../ui/macros.slint";
     export { SettingsData } from "../ui/settings.slint";
+    export { UpdateData } from "../ui/update.slint";
 }
 
 const COMPACT: (i32, i32) = (300, 220);
@@ -240,6 +242,7 @@ fn open() {
     lighting::bind(&widget);
     macros::bind(&widget);
     settings::bind(&widget);
+    update::bind(&widget);
     widget.on_dismiss(close);
     widget.on_drag(|| with_widget(|w| if let Some(h) = hwnd(w) { win::drag(h) }));
     widget.window().on_close_requested(|| { close(); CloseRequestResponse::KeepWindowShown });
@@ -286,6 +289,7 @@ fn close() {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    update::finish();
     if !win::single_instance(|| { let _ = invoke_from_event_loop(open); }) {
         return Ok(());
     }

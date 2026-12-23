@@ -78,6 +78,17 @@ pub fn set_autostart(on: bool) -> std::io::Result<()> {
     if code == ERROR_SUCCESS { Ok(()) } else { Err(std::io::Error::from_raw_os_error(code as i32)) }
 }
 
+/// 等待进程完全退出，最多 30 秒；进程不存在时立即返回。
+pub fn wait_for_exit(pid: u32) {
+    unsafe {
+        let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        if !process.is_null() {
+            WaitForSingleObject(process, 30_000);
+            CloseHandle(process);
+        }
+    }
+}
+
 /// 首个实例返回 true，之后每次有新实例启动都会调用 `on_launch`；后来的实例唤醒前者并返回 false。
 pub fn single_instance(on_launch: impl Fn() + Send + 'static) -> bool {
     unsafe {

@@ -1,6 +1,7 @@
 import { Palette } from "std-widgets.slint";
 import { Theme, Label, IconButton, Row, ProfilePicker } from "controls.slint";
 import { Detail } from "detail.slint";
+import { UpdateData } from "update.slint";
 
 export component Widget inherits Window {
     in property <bool> connected;
@@ -58,7 +59,7 @@ export component Widget inherits Window {
                 horizontal-stretch: 1;
                 alignment: center;
                 Label { text: root.name; font-size: 16px; font-weight: 700; }
-                Label { text: root.pending >= 0 ? "正在切换配置…" : root.refreshing ? "正在刷新…" : root.detail; opacity: 0.6; font-size: 11px; }
+                Label { text: root.pending >= 0 ? "正在切换配置…" : root.refreshing ? "正在刷新…" : UpdateData.ready && !root.expanded ? "有新版本，放大后更新" : root.detail; opacity: 0.6; font-size: 11px; }
             }
             VerticalLayout { alignment: center; IconButton { label: "刷新"; path: "M 10.5 6 A 4.5 4.5 0 1 1 8.6 2.3 M 8.8 0 L 8.8 2.6 L 6.2 2.6"; clicked => { root.refreshing = true; root.refresh(); } } }
             VerticalLayout { alignment: center; IconButton { label: root.expanded ? "缩小" : "放大"; path: root.expanded ? "M 11 1 L 7 5 M 7 1.5 L 7 5 L 10.5 5 M 1 11 L 5 7 M 1.5 7 L 5 7 L 5 10.5" : "M 7 5 L 11 1 M 7.5 1 L 11 1 L 11 4.5 M 5 7 L 1 11 M 1 7.5 L 1 11 L 4.5 11"; clicked => { root.toggle-size(); } } }

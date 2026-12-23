@@ -5,6 +5,7 @@ import { AdvancedPage } from "advanced.slint";
 import { LightingPage } from "lighting.slint";
 import { MacrosPage } from "macros.slint";
 import { SettingsPage } from "settings.slint";
+import { UpdateButton } from "update.slint";
 
 /// 放大后的详细界面。
 export component Detail inherits HorizontalLayout {
@@ -25,7 +26,6 @@ export component Detail inherits HorizontalLayout {
     VerticalLayout {
         width: 132px;
         spacing: 4px;
-        alignment: start;
         for name[i] in root.pages: Clickable {
             label: name;
             height: 36px;
@@ -33,6 +33,8 @@ export component Detail inherits HorizontalLayout {
             clicked => { root.page = i; root.page-opened(); }
             Label { x: 14px; text: name; font-weight: i == root.page ? 700 : 400; }
         }
+        Rectangle { vertical-stretch: 1; }
+        UpdateButton { }
     }
 
     Rectangle {

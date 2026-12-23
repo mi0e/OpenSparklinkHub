@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号，例如 0.2.0（不带 v）
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      # 静态链接 C 运行库，没装 VC++ 运行库的电脑也能运行
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set version
+        run: |
+          if ($env:VERSION -cnotmatch '^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$') { throw "版本号必须是 x.y.z 格式：$env:VERSION" }
+          if (git ls-remote --tags origin "refs/tags/v$env:VERSION") { throw "v$env:VERSION 已经存在" }
+          (Get-Content Cargo.toml -Raw) -replace '(?m)^version = ".*?"', "version = `"$env:VERSION`"" | Set-Content Cargo.toml -NoNewline
+
+      - run: cargo test
+
+      - run: cargo build --release
+
+      - name: Publish
+        run: |
+          $hash = (Get-FileHash target/release/sparklink.exe -Algorithm SHA256).Hash
+          "$env:VERSION $hash" | Set-Content version.txt
+          gh release create "v$env:VERSION" target/release/sparklink.exe version.txt --target $env:GITHUB_SHA --title "v$env:VERSION" --generate-notes

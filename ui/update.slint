@@ -1,0 +1,20 @@
+import { Label, TextButton } from "controls.slint";
+
+export global UpdateData {
+    in property <string> version;
+    in property <string> label;
+    in property <bool> busy;
+    in property <bool> ready;
+    callback clicked;
+}
+
+export component UpdateButton inherits VerticalLayout {
+    spacing: 6px;
+    Label { text: UpdateData.version; font-size: 11px; opacity: 0.6; horizontal-alignment: center; }
+    TextButton {
+        label: UpdateData.label;
+        enabled: !UpdateData.busy;
+        primary: UpdateData.ready;
+        clicked => { UpdateData.clicked(); }
+    }
+}
