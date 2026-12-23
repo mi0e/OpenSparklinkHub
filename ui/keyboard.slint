@@ -1,0 +1,94 @@
+import { Theme, Label, Clickable } from "controls.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct Key {
+    /// 键盘内部的行列号，读写单个按键时使用
+    row: int,
+    col: int,
+    /// 位置和宽度，单位是一个标准键宽
+    x: float,
+    y: float,
+    w: float,
+    label: string,
+}
+
+export global Board {
+    in property <[Key]> keys;
+}
+
+/// 当前键盘的真实布局。notes / selected / tints 与 Board.keys 按下标对应，可以留空。
+export component Keyboard inherits Rectangle {
+    in property <[string]> notes;
+    in property <[bool]> selected;
+    in property <[color]> tints;
+    in property <length> unit: 46px;
+    callback picked(int);
+    width: 15 * root.unit;
+    height: 5 * root.unit;
+    for key[i] in Board.keys: Clickable {
+        property <bool> on: root.selected[i];
+        property <color> tint: root.tints[i];
+        // 染色后按颜色深浅选黑字或白字
+        property <brush> ink: on ? white : self.lit || tint.alpha == 0 ? Theme.text
+            : tint.red * 0.299 + tint.green * 0.587 + tint.blue * 0.114 > 128 ? black : white;
+        x: key.x * root.unit;
+        y: key.y * root.unit;
+        width: key.w * root.unit - 4px;
+        height: root.unit - 4px;
+        label: key.label + (root.notes[i] != "" ? "，" + root.notes[i] : "") + (on ? "，已选中" : "");
+        background: on ? Theme.accent : self.lit ? Theme.hover : tint.alpha > 0 ? tint : Theme.card;
+        border-width: tint.alpha > 0 ? 2px : 0px;
+        border-color: Theme.hover;
+        clicked => { root.picked(i); }
+        VerticalLayout {
+            padding: 3px;
+            alignment: center;
+            Label { text: key.label; font-size: 11px; horizontal-alignment: center; color: ink; }
+            if root.notes[i] != "": Label { text: root.notes[i]; font-size: 9px; opacity: 0.7; horizontal-alignment: center; color: ink; }
+        }
+    }
+}
+
+export struct Keycode { code: int, name: string }
+
+export global KeycodeData {
+    in property <[string]> categories;
+    in property <[[Keycode]]> groups;
+}
+
+/// 键码选择器：上面选分类，下面选键。
+export component KeyPicker inherits VerticalLayout {
+    /// 当前键码，高亮显示；没有就留 -1
+    in property <int> current: -1;
+    callback picked(int);
+    property <int> group: 0;
+    property <int> columns: 11;
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        for name[i] in KeycodeData.categories: Clickable {
+            label: name;
+            width: 72px;
+            height: 28px;
+            background: i == root.group ? Theme.accent : self.lit ? Theme.hover : Theme.card;
+            clicked => { root.group = i; }
+            Label { text: name; font-size: 12px; color: i == root.group ? white : Theme.text; }
+        }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        min-height: 60px;
+        viewport-height: ceil(KeycodeData.groups[root.group].length / root.columns) * 34px;
+        for key[i] in KeycodeData.groups[root.group]: Clickable {
+            label: key.name;
+            x: mod(i, root.columns) * 64px;
+            y: floor(i / root.columns) * 34px;
+            width: 60px;
+            height: 30px;
+            background: key.code == root.current ? Theme.accent : self.lit ? Theme.hover : Theme.card;
+            clicked => { root.picked(key.code); }
+            Label { width: parent.width - 4px; text: key.name; font-size: 11px; horizontal-alignment: center; color: key.code == root.current ? white : Theme.text; }
+        }
+    }
+}

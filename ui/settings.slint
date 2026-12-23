@@ -1,0 +1,160 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme, Label, TextButton } from "controls.slint";
+import { Choices } from "lighting.slint";
+
+export global SettingsData {
+    in property <string> model;
+    in property <string> firmware;
+    in property <string> serial;
+    in property <[string]> profiles;
+    in property <[string]> rates;
+    in property <int> rate: -1;
+    in property <int> system;
+    in property <bool> has-sleep;
+    in property <[string]> sleeps;
+    in property <int> sleep: -1;
+    in property <bool> has-shake;
+    in property <int> shake;
+    /// 正在写入，期间不接受新的改动
+    in property <bool> busy;
+    pure callback clean-name(string) -> string;
+    callback set-rate(int);
+    callback set-system(int);
+    callback set-sleep(int);
+    callback set-shake(int);
+    callback rename(int, string);
+    callback factory-reset;
+}
+
+/// 一项设置：左边名称和说明，右边控件。
+component Item inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> hint;
+    spacing: 16px;
+    VerticalLayout {
+        width: 132px;
+        alignment: center;
+        Label { text: root.name; }
+        if root.hint != "": Label { text: root.hint; font-size: 11px; opacity: 0.6; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 6px;
+        @children
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
+    property <int> editing;
+    property <bool> confirming;
+    spacing: 16px;
+    alignment: start;
+    if SettingsData.model != "": Rectangle {
+        height: 56px;
+        border-radius: 8px;
+        background: Theme.card;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 24px;
+            for item in [
+                { name: "型号", value: SettingsData.model },
+                { name: "固件（升级请使用网页驱动）", value: SettingsData.firmware },
+                { name: "序列号", value: SettingsData.serial },
+            ]: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Label { text: item.name; font-size: 11px; opacity: 0.6; }
+                Label { text: item.value; font-weight: 600; }
+            }
+        }
+    }
+    if SettingsData.model != "": VerticalLayout {
+        spacing: 16px;
+        Item {
+            name: "回报率";
+            hint: SettingsData.busy ? "正在写入…" : "切换时键盘可能短暂断开";
+            Choices {
+                names: SettingsData.rates;
+                current: SettingsData.rate;
+                enabled: !SettingsData.busy;
+                picked(i) => { SettingsData.set-rate(i); }
+            }
+        }
+        Item {
+            name: "系统布局";
+            hint: "两套键位分开保存";
+            Choices {
+                names: ["Windows", "macOS"];
+                current: SettingsData.system;
+                enabled: !SettingsData.busy;
+                picked(i) => { SettingsData.set-system(i); }
+            }
+        }
+        if SettingsData.has-sleep: Item {
+            name: "灯光休眠";
+            hint: "无操作多少分钟后熄灯";
+            Choices {
+                names: SettingsData.sleeps;
+                current: SettingsData.sleep;
+                enabled: !SettingsData.busy;
+                picked(i) => { SettingsData.set-sleep(i); }
+            }
+        }
+        if SettingsData.has-shake: Item {
+            name: "防自显";
+            hint: "即防抖优化";
+            Choices {
+                names: ["关闭", "开启"];
+                current: SettingsData.shake;
+                enabled: !SettingsData.busy;
+                picked(i) => { SettingsData.set-shake(i); }
+            }
+            Label { text: "关闭后在极限精度下按键可能自己触发，请谨慎；断电后会恢复为开启。"; font-size: 11px; opacity: 0.6; }
+        }
+        Item {
+            name: "配置重命名";
+            hint: "汉字、字母、数字";
+            Choices {
+                names: SettingsData.profiles;
+                current: root.editing;
+                picked(i) => { root.editing = i; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                edit := LineEdit {
+                    property <string> original: SettingsData.profiles[root.editing];
+                    init => { self.text = self.original; }
+                    changed original => { self.text = self.original; }
+                    placeholder-text: "新名称";
+                    edited(text) => { if (SettingsData.clean-name(text) != text) { self.text = SettingsData.clean-name(text); } }
+                    accepted => { save.clicked(); }
+                }
+                save := TextButton {
+                    width: 84px;
+                    height: 32px;
+                    label: "保存名称";
+                    enabled: !SettingsData.busy && edit.text != "" && edit.text != edit.original;
+                    clicked => { if (self.enabled) { SettingsData.rename(root.editing, edit.text); } }
+                }
+            }
+        }
+        Item {
+            name: "恢复出厂设置";
+            hint: "无法撤销";
+            HorizontalLayout {
+                spacing: 8px;
+                Label {
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    text: root.confirming ? "将清除全部 4 个配置的键位、触发性能、灯光、高级键、宏，以及轴体校准。确定继续吗？" : "清除键盘里的所有设置，包括全部 4 个配置。";
+                }
+                if root.confirming: TextButton { width: 72px; label: "取消"; clicked => { root.confirming = false; } }
+                if root.confirming: TextButton { width: 96px; label: "确认清除"; primary: true; clicked => { root.confirming = false; SettingsData.factory-reset(); } }
+                if !root.confirming: TextButton { width: 96px; label: "恢复出厂…"; enabled: !SettingsData.busy; clicked => { root.confirming = true; } }
+            }
+        }
+    }
+}

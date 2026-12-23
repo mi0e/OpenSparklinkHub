@@ -1,0 +1,74 @@
+import { Theme, Label, Clickable, Row, ProfilePicker } from "controls.slint";
+import { PerformancePage } from "performance.slint";
+import { KeymapPage } from "keymap.slint";
+import { AdvancedPage } from "advanced.slint";
+import { LightingPage } from "lighting.slint";
+import { MacrosPage } from "macros.slint";
+import { SettingsPage } from "settings.slint";
+
+/// 放大后的详细界面。
+export component Detail inherits HorizontalLayout {
+    in property <bool> connected;
+    in property <[string]> profiles;
+    in property <int> active;
+    in property <int> pending;
+    in property <string> firmware;
+    in property <string> rate;
+    in property <string> light;
+    in property <string> error;
+    in-out property <int> page;
+    callback picked(int);
+    callback page-opened;
+    property <[string]> pages: ["配置", "触发性能", "改键", "高级键", "灯光", "宏", "设备设置"];
+    spacing: 16px;
+
+    VerticalLayout {
+        width: 132px;
+        spacing: 4px;
+        alignment: start;
+        for name[i] in root.pages: Clickable {
+            label: name;
+            height: 36px;
+            background: i == root.page ? Theme.accent.with-alpha(0.18) : self.lit ? Theme.hover : transparent;
+            clicked => { root.page = i; root.page-opened(); }
+            Label { x: 14px; text: name; font-weight: i == root.page ? 700 : 400; }
+        }
+    }
+
+    Rectangle {
+        horizontal-stretch: 1;
+        border-radius: 10px;
+        background: Theme.card;
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            HorizontalLayout {
+                height: 28px;
+                spacing: 16px;
+                Label { text: root.pages[root.page]; font-size: 18px; font-weight: 700; }
+                Label { text: root.error; horizontal-stretch: 1; horizontal-alignment: right; color: rgb(214, 69, 65); }
+            }
+            if !root.connected: Label { text: "连接键盘后可用。"; vertical-stretch: 1; horizontal-alignment: center; opacity: 0.6; }
+            if root.connected && root.page == 0: VerticalLayout {
+                spacing: 14px;
+                alignment: start;
+                ProfilePicker {
+                    height: 64px;
+                    profiles: root.profiles;
+                    active: root.active;
+                    pending: root.pending;
+                    picked(i) => { root.picked(i); }
+                }
+                Row { height: 28px; name: "固件"; value: root.firmware; }
+                Row { height: 28px; name: "回报率"; value: root.rate; }
+                Row { height: 28px; name: "灯光"; value: root.light; }
+            }
+            if root.connected && root.page == 1: PerformancePage { vertical-stretch: 1; }
+            if root.connected && root.page == 2: KeymapPage { vertical-stretch: 1; }
+            if root.connected && root.page == 3: AdvancedPage { vertical-stretch: 1; }
+            if root.connected && root.page == 4: LightingPage { vertical-stretch: 1; }
+            if root.connected && root.page == 5: MacrosPage { vertical-stretch: 1; }
+            if root.connected && root.page == 6: SettingsPage { vertical-stretch: 1; }
+        }
+    }
+}

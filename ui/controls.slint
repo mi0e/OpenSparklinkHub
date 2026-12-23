@@ -1,0 +1,97 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    out property <color> accent: rgb(91, 108, 255);
+    out property <brush> text: Palette.foreground;
+    out property <brush> card: Palette.foreground.with-alpha(0.06);
+    out property <brush> hover: Palette.foreground.with-alpha(0.12);
+}
+
+export component Label inherits Text {
+    color: Theme.text;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+/// 所有可点元素的底座：鼠标、键盘和读屏都能触发。
+export component Clickable inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    out property <bool> lit: root.enabled && (touch.has-hover || focus.has-focus);
+    callback clicked;
+    border-radius: 6px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    @children
+}
+
+export component IconButton inherits Clickable {
+    in property <string> path;
+    width: 30px;
+    height: 30px;
+    background: root.lit ? Theme.hover : transparent;
+    Path {
+        width: 12px;
+        height: 12px;
+        viewbox-width: 12;
+        viewbox-height: 12;
+        commands: root.path;
+        stroke: Theme.text;
+        stroke-width: 1.4px;
+    }
+}
+
+export component TextButton inherits Clickable {
+    in property <bool> primary;
+    height: 30px;
+    preferred-width: text.preferred-width + 24px;
+    background: root.primary ? Theme.accent : root.lit ? Theme.hover : Theme.card;
+    opacity: root.enabled ? 1 : 0.4;
+    text := Label { width: 100%; text: root.label; font-size: 12px; horizontal-alignment: center; color: root.primary ? white : Theme.text; }
+}
+
+export component Row inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    Label { text: root.name; opacity: 0.6; }
+    Label { text: root.value; font-weight: 600; horizontal-alignment: right; horizontal-stretch: 1; }
+}
+
+export component ProfilePicker inherits HorizontalLayout {
+    in property <[string]> profiles;
+    in property <int> active;
+    in property <int> pending: -1;
+    callback picked(int);
+    spacing: 6px;
+    for name[i] in root.profiles: Clickable {
+        property <bool> current: i == (root.pending >= 0 ? root.pending : root.active);
+        label: current ? "配置 " + name + "，当前" : "切换到配置 " + name;
+        enabled: root.pending < 0 && !current;
+        horizontal-stretch: 1;
+        preferred-width: 0px;
+        min-height: 32px;
+        background: current ? Theme.accent : self.lit ? Theme.hover : Theme.card;
+        opacity: root.pending == i ? 0.6 : 1;
+        clicked => { root.picked(i); }
+        Label {
+            width: parent.width - 8px;
+            text: name;
+            font-size: 12px;
+            horizontal-alignment: center;
+            color: current ? white : Theme.text;
+        }
+    }
+}

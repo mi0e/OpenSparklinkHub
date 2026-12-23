@@ -1,0 +1,201 @@
+import { Slider } from "std-widgets.slint";
+import { Theme, Label, Clickable } from "controls.slint";
+import { Keyboard, KeyPicker } from "keyboard.slint";
+import { Chip } from "keymap.slint";
+
+/// 一个触发按键；steps 只有动态键程使用，对应 7 个触发点。
+export struct Slot { label: string, code: int, name: string, steps: [bool] }
+/// 行程（1/1000 毫米）或时间（毫秒）
+export struct Param { label: string, value: int, minimum: int, maximum: int, travel: bool }
+
+export global AdvancedData {
+    in property <[string]> notes;
+    in property <[bool]> selected;
+    in property <string> title;
+    in property <bool> has-key;
+    /// 只有基础按键能绑定高级键
+    in property <bool> bindable;
+    in property <int> mode;
+    in property <[Slot]> slots;
+    in property <[Param]> params;
+    in property <[string]> priorities;
+    in property <int> priority;
+    in property <bool> has-partner;
+    in property <string> hint;
+    in property <bool> can-apply;
+    in property <bool> can-revert;
+    in property <bool> can-remove;
+    callback pick(int);
+    callback set-mode(int);
+    callback set-code(int, int) -> bool;
+    callback toggle(int, int);
+    callback set-param(int, float);
+    callback set-priority(int);
+    callback pick-partner;
+    callback apply;
+    callback revert;
+    callback remove;
+}
+
+component Editor inherits VerticalLayout {
+    callback choose(int);
+    property <[string]> descriptions: [
+        "这个键还没有高级功能，在上面选择一种。",
+        "圆点是经过触发点的瞬间，方块是两点之间的过程，点亮即在该处触发。",
+        "按得越深，依次触发不同的按键。",
+        "单击和长按触发不同的按键。",
+        "按一下持续触发，再按一下停止。",
+        "按下和松开各触发一个按键。",
+        "两个键同时按下时，按设定的优先级输出。",
+        "两个键同时按下时，触发按得更深的那个。",
+    ];
+    property <[string]> steps: ["按下最小", "保持", "按下最大", "触底保持", "抬起最大", "保持", "抬起最小"];
+    spacing: 8px;
+    HorizontalLayout {
+        height: 22px;
+        spacing: 12px;
+        Label { text: AdvancedData.title; font-weight: 600; }
+        Label { text: AdvancedData.bindable ? root.descriptions[AdvancedData.mode] : "高级键只能绑定在基础按键上，请换一个键或先改键。"; opacity: 0.6; font-size: 12px; horizontal-stretch: 1; }
+    }
+    if AdvancedData.bindable && (AdvancedData.mode == 4 || AdvancedData.mode == 6): Label {
+        height: 18px;
+        text: AdvancedData.mode == 6 ? "注意：CS2 等竞技游戏已禁用 SOCD，使用可能导致封号。" : "注意：TGL 可能违反游戏的“禁止宏”规则，建议进游戏前删除。";
+        font-size: 12px;
+        color: rgb(214, 120, 30);
+    }
+    if AdvancedData.bindable && AdvancedData.priorities.length > 0: HorizontalLayout {
+        alignment: start;
+        spacing: 6px;
+        for name[i] in AdvancedData.priorities: Chip {
+            label: name;
+            active: i == AdvancedData.priority;
+            clicked => { AdvancedData.set-priority(i); }
+        }
+    }
+    if AdvancedData.bindable: HorizontalLayout {
+        spacing: 24px;
+        VerticalLayout {
+            alignment: start;
+            spacing: 4px;
+            if AdvancedData.mode == 1: HorizontalLayout {
+                padding-left: 142px;
+                for name in root.steps: Label { width: 46px; text: name; font-size: 10px; opacity: 0.6; horizontal-alignment: center; }
+            }
+            for slot[i] in AdvancedData.slots: HorizontalLayout {
+                height: 30px;
+                spacing: 6px;
+                Label { width: slot.steps.length > 0 ? 40px : 100px; text: slot.label; font-size: 12px; opacity: 0.7; }
+                Clickable {
+                    label: slot.label + "，" + slot.name + "，点击更换";
+                    width: 90px;
+                    background: self.lit ? Theme.hover : Theme.card;
+                    border-width: 1px;
+                    border-color: Theme.hover;
+                    clicked => { root.choose(i); }
+                    Label { width: parent.width - 8px; text: slot.name; font-size: 12px; horizontal-alignment: center; opacity: slot.code > 0 ? 1 : 0.5; }
+                }
+                if slot.steps.length > 0: HorizontalLayout {
+                    for on[step] in slot.steps: Clickable {
+                        label: slot.label + "，" + root.steps[step] + (on ? "，已开启" : "，已关闭");
+                        enabled: slot.code > 0;
+                        width: 46px;
+                        opacity: self.enabled ? 1 : 0.3;
+                        clicked => { AdvancedData.toggle(i, step); }
+                        Rectangle {
+                            width: mod(step, 2) == 0 ? 18px : 30px;
+                            height: mod(step, 2) == 0 ? 18px : 14px;
+                            border-radius: mod(step, 2) == 0 ? 9px : 3px;
+                            background: on ? Theme.accent : parent.lit ? Theme.hover : Theme.card;
+                            border-width: 1px;
+                            border-color: on ? Theme.accent : Theme.hover;
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 4px;
+            // 与左侧的触发点表头对齐
+            if AdvancedData.mode == 1: Rectangle { height: 14px; }
+            for param[i] in AdvancedData.params: HorizontalLayout {
+                height: 30px;
+                spacing: 8px;
+                Label { width: 64px; text: param.label; font-size: 12px; opacity: 0.7; }
+                Slider {
+                    horizontal-stretch: 1;
+                    minimum: param.minimum;
+                    maximum: param.maximum;
+                    step: param.travel ? 100 : 1;
+                    value: param.value;
+                    changed(v) => { AdvancedData.set-param(i, v); }
+                }
+                Label { width: 56px; text: param.travel ? param.value / 1000 + " mm" : param.value + " ms"; font-size: 12px; horizontal-alignment: right; }
+            }
+        }
+    }
+    Rectangle { vertical-stretch: 1; }
+    HorizontalLayout {
+        height: 30px;
+        spacing: 6px;
+        Label { text: AdvancedData.hint; horizontal-stretch: 1; color: rgb(214, 120, 30); }
+        if AdvancedData.has-partner: Chip { label: "重选第二个键"; clicked => { AdvancedData.pick-partner(); } }
+        Chip { label: "删除绑定"; enabled: AdvancedData.can-remove; clicked => { AdvancedData.remove(); } }
+        Chip { label: "放弃修改"; enabled: AdvancedData.can-revert; clicked => { AdvancedData.revert(); } }
+        Chip { label: "应用"; active: true; enabled: AdvancedData.can-apply; clicked => { AdvancedData.apply(); } }
+    }
+}
+
+export component AdvancedPage inherits VerticalLayout {
+    /// 正在选键码的触发按键，-1 表示没有
+    property <int> choosing: -1;
+    // 刷新后触发按键可能变少
+    property <bool> choosing-valid: root.choosing >= 0 && root.choosing < AdvancedData.slots.length;
+    spacing: 10px;
+    HorizontalLayout {
+        alignment: center;
+        Keyboard {
+            notes: AdvancedData.notes;
+            selected: AdvancedData.selected;
+            picked(i) => { root.choosing = -1; AdvancedData.pick(i); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        for name[i] in ["动态键程 DKS", "多段触发 MPT", "双效点击 MT", "火力开关 TGL", "松开触发 END", "设定优先 SOCD", "迅洁 RS"]: Chip {
+            horizontal-stretch: 1;
+            label: name;
+            enabled: AdvancedData.bindable;
+            active: AdvancedData.mode == i + 1;
+            clicked => { root.choosing = -1; AdvancedData.set-mode(i + 1); }
+        }
+    }
+    if !AdvancedData.has-key: Label {
+        vertical-stretch: 1;
+        text: "点选上方的一个键，查看或设置它的高级功能。";
+        horizontal-alignment: center;
+        opacity: 0.6;
+    }
+    if AdvancedData.has-key && !root.choosing-valid: Editor {
+        vertical-stretch: 1;
+        choose(i) => { root.choosing = i; }
+    }
+    if AdvancedData.has-key && root.choosing-valid: VerticalLayout {
+        vertical-stretch: 1;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 30px;
+            spacing: 6px;
+            Label { text: "为「" + AdvancedData.slots[root.choosing].label + "」选择按键"; font-weight: 600; }
+            Label { text: AdvancedData.hint; horizontal-stretch: 1; color: rgb(214, 120, 30); }
+            Chip { label: "清除"; clicked => { AdvancedData.set-code(root.choosing, 0); root.choosing = -1; } }
+            Chip { label: "返回"; clicked => { root.choosing = -1; } }
+        }
+        KeyPicker {
+            vertical-stretch: 1;
+            current: AdvancedData.slots[root.choosing].code;
+            picked(code) => { if (AdvancedData.set-code(root.choosing, code)) { root.choosing = -1; } }
+        }
+    }
+}
