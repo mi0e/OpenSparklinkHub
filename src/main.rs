@@ -12,11 +12,12 @@ mod win;
 
 use hidapi::{HidDevice, HidError};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{CloseRequestResponse, ComponentHandle, LogicalSize, ModelRc, PhysicalPosition, SharedString, Timer, VecModel, invoke_from_event_loop};
-use std::{cell::RefCell, sync::{OnceLock, mpsc}, time::Duration};
+use std::{cell::{Cell, RefCell}, sync::{OnceLock, mpsc}, time::{Duration, Instant}};
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent,
-    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
 };
 use windows_sys::Win32::Foundation::HWND;
 
@@ -37,6 +38,8 @@ const EXPANDED: (i32, i32) = (1000, 700);
 enum Job {
     /// 有 HID 设备插拔；连续的通知会合并，且不打断正在编辑的页面
     Hotplug,
+    /// 只更新状态，不打断正在编辑的页面
+    Sync,
     Refresh,
     Switch(u8),
     Run(Box<dyn FnOnce() + Send>),
@@ -45,8 +48,51 @@ enum Job {
 thread_local! {
     static WIDGET: RefCell<Option<Widget>> = const { RefCell::new(None) };
     static KEYS: RefCell<Vec<hid::Key>> = const { RefCell::new(Vec::new()) };
+    static PROFILES: RefCell<Option<ProfileMenu>> = const { RefCell::new(None) };
+    /// 小窗上次因失去焦点而关闭的时间
+    static BLURRED: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 static JOBS: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
+
+/// 托盘菜单顶部的配置列表。
+struct ProfileMenu {
+    menu: Menu,
+    names: Vec<String>,
+    active: u8,
+    items: Vec<CheckMenuItem>,
+}
+
+impl ProfileMenu {
+    /// `names` 为空表示没有连接键盘。
+    fn update(&mut self, names: &[String], active: u8) {
+        if self.names != names || self.items.is_empty() {
+            for item in self.items.drain(..) {
+                let _ = self.menu.remove(&item);
+            }
+            self.items = names
+                .iter()
+                .enumerate()
+                // 菜单文字里的单个 & 表示快捷键
+                .map(|(i, name)| CheckMenuItem::with_id(format!("profile{i}"), name.replace('&', "&&"), true, false, None))
+                .collect();
+            if names.is_empty() {
+                self.items.push(CheckMenuItem::new("未连接键盘", false, false, None));
+            }
+            for (i, item) in self.items.iter().enumerate() {
+                let _ = self.menu.insert(item, i);
+            }
+            self.names = names.to_vec();
+        }
+        self.active = active;
+        self.mark();
+    }
+
+    fn mark(&self) {
+        for (i, item) in self.items.iter().enumerate() {
+            item.set_checked(!self.names.is_empty() && i == self.active as usize);
+        }
+    }
+}
 
 fn hwnd(widget: &Widget) -> Option<HWND> {
     match widget.window().window_handle().window_handle().ok()?.as_raw() {
@@ -72,16 +118,22 @@ fn send(job: Job) {
                         job = next;
                     }
                 }
-                let hotplug = matches!(job, Job::Hotplug);
+                let quiet = matches!(job, Job::Hotplug | Job::Sync);
                 let result = match job {
                     Job::Run(work) => {
                         work();
                         continue;
                     }
                     Job::Switch(index) => hid::switch_profile(index),
-                    Job::Hotplug | Job::Refresh => hid::read_status(),
+                    Job::Hotplug | Job::Sync | Job::Refresh => hid::read_status(),
                 };
-                with_widget(move |w| show_status(w, result.map_err(|e| e.to_string()), hotplug));
+                let _ = invoke_from_event_loop(move || {
+                    if let Ok(status) = &result {
+                        let (names, active) = status.as_ref().map_or((&[][..], 0), |s| (&s.profiles, s.active));
+                        PROFILES.with_borrow_mut(|p| if let Some(p) = p { p.update(names, active) });
+                    }
+                    WIDGET.with_borrow(|w| if let Some(w) = w { show_status(w, result.map_err(|e| e.to_string()), quiet) });
+                });
             }
         });
         tx
@@ -106,6 +158,11 @@ pub fn run<T: Send + 'static>(
             done(w, value);
         });
     })));
+}
+
+fn switch_profile(index: u8) {
+    with_widget(move |w| w.set_pending(index.into()));
+    send(Job::Switch(index));
 }
 
 /// 重新读取标题栏、键盘布局和当前页。
@@ -137,14 +194,14 @@ fn load_page(w: &Widget) {
     }
 }
 
-fn show_status(w: &Widget, result: Result<Option<hid::Status>, String>, hotplug: bool) {
+fn show_status(w: &Widget, result: Result<Option<hid::Status>, String>, quiet: bool) {
     let blank = || hid::Status { firmware: "—".into(), rate: "—".into(), light: "—".into(), ..Default::default() };
     let (connected, detail, s) = match result {
         Ok(Some(s)) => (true, format!("固件 {}", s.firmware), s),
         Ok(None) => (false, "插入后自动识别".into(), hid::Status { name: "未连接键盘".into(), ..blank() }),
         Err(e) => (false, e, hid::Status { name: "通信失败".into(), ..blank() }),
     };
-    let reload = !hotplug || !w.get_connected();
+    let reload = !quiet || !w.get_connected();
     w.set_connected(connected);
     w.set_name(s.name.into());
     w.set_detail(detail.into());
@@ -186,10 +243,16 @@ fn open() {
     widget.on_dismiss(close);
     widget.on_drag(|| with_widget(|w| if let Some(h) = hwnd(w) { win::drag(h) }));
     widget.window().on_close_requested(|| { close(); CloseRequestResponse::KeepWindowShown });
-    widget.on_switch_profile(|index| {
-        with_widget(move |w| w.set_pending(index));
-        send(Job::Switch(index as u8));
+    widget.window().on_winit_window_event(|_, event| {
+        if let WindowEvent::Focused(false) = event {
+            with_widget(|w| if !w.get_expanded() {
+                BLURRED.set(Some(Instant::now()));
+                close();
+            });
+        }
+        EventResult::Propagate
     });
+    widget.on_switch_profile(|index| switch_profile(index as u8));
     widget.on_toggle_size(|| with_widget(|w| {
         let expanded = !w.get_expanded();
         w.set_expanded(expanded);
@@ -228,16 +291,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let autostart = CheckMenuItem::with_id("autostart", "开机自启", true, win::autostart_enabled(), None);
     let menu = Menu::with_items(&[
+        &PredefinedMenuItem::separator(),
         &MenuItem::with_id("open", "打开", true, None),
         &autostart,
         &MenuItem::with_id("quit", "退出", true, None),
     ])?;
     thread_local!(static AUTOSTART: RefCell<Option<CheckMenuItem>> = const { RefCell::new(None) });
     AUTOSTART.set(Some(autostart));
+    let mut profiles = ProfileMenu { menu: menu.clone(), names: Vec::new(), active: 0, items: Vec::new() };
+    profiles.update(&[], 0);
+    PROFILES.set(Some(profiles));
     MenuEvent::set_event_handler(Some(|e: MenuEvent| {
         let _ = invoke_from_event_loop(move || match e.id.as_ref() {
             "open" => open(),
             "quit" => { let _ = slint::quit_event_loop(); }
+            id if id.starts_with("profile") => {
+                // 点击时系统会自动翻转勾选，先恢复，切换成功后再更新
+                PROFILES.with_borrow(|p| if let Some(p) = p { p.mark() });
+                if let Ok(index) = id["profile".len()..].parse() { switch_profile(index) }
+            }
             _ => {
                 let _ = win::set_autostart(!win::autostart_enabled());
                 // 以注册表为准，写入失败时勾选状态不会骗人
@@ -245,10 +317,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }));
-    TrayIconEvent::set_event_handler(Some(|e| {
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-            let _ = invoke_from_event_loop(open);
+    TrayIconEvent::set_event_handler(Some(|e| match e {
+        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+            let _ = invoke_from_event_loop(|| {
+                // 按下图标已让小窗失去焦点而关闭，这次点击就是要关掉它
+                if BLURRED.take().is_none_or(|t| t.elapsed() > Duration::from_millis(400)) { open() }
+            });
         }
+        // 配置可能在键盘上切换过，赶在菜单弹出前更新勾选
+        TrayIconEvent::Enter { .. } | TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Down, .. } => send(Job::Sync),
+        _ => {}
     }));
     let _tray = TrayIconBuilder::new()
         .with_icon(Icon::from_resource(1, Some((32, 32)))?)
@@ -256,9 +334,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
         .build()?;
-    win::on_hid_change(|| with_widget(|_| send(Job::Hotplug)));
+    win::on_hid_change(|| send(Job::Hotplug));
     if !std::env::args().any(|a| a == "--tray") {
         open();
+    } else {
+        send(Job::Sync);
     }
     slint::run_event_loop_until_quit()?;
     WIDGET.take();

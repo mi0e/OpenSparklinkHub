@@ -8,7 +8,7 @@ repository = "https://github.com/mi0e/OpenSparklinkHub"
 [dependencies]
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 raw-window-handle = "0.6"
-slint = { version = "1.16", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06"] }
+slint = { version = "~1.16", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06", "unstable-winit-030"] }
 tray-icon = { version = "0.24", default-features = false }
 windows-sys = { version = "0.101", features = [
     "Win32_Devices_DeviceAndDriverInstallation",

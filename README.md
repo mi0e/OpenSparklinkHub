@@ -14,7 +14,7 @@
 - 宏：16 组，共 960 个动作
 - 设备：回报率、系统布局、灯光休眠、防抖优化、恢复出厂设置
 
-左键单击托盘图标打开小窗，可快速切换配置，展开后进入完整界面。开机自启在托盘右键菜单中开启。
+左键单击托盘图标打开小窗，点击其他位置自动关闭，展开后进入完整界面。托盘右键菜单可切换配置和设置开机自启。
 
 已适配 AE64-MAX（固件 0.0.9.0）。固件升级、轴体类型选择和配置分享请使用网页驱动。修改按键设置时，请先松开对应按键。
 
@@ -50,7 +50,7 @@ It ships as a single portable executable that starts quickly and has a minimal f
 - Macros: 16 slots, 960 actions in total
 - Device: polling rate, system layout, lighting sleep, debounce optimisation, factory reset
 
-Left-click the tray icon to open the compact window for quick profile switching, or expand it for the full interface. Launch at startup can be enabled from the tray icon's context menu. The interface is in Chinese.
+Left-click the tray icon to open the compact window, which closes when it loses focus, or expand it for the full interface. The tray icon's context menu switches profiles and toggles launch at startup. The interface is in Chinese.
 
 The AE64-MAX (firmware 0.0.9.0) is supported. Use the web driver for firmware updates, switch type selection and profile sharing. Release a key before changing its settings.
 
