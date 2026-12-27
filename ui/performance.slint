@@ -1,6 +1,7 @@
 import { Theme, Label, TextButton } from "controls.slint";
 import { Keyboard } from "keyboard.slint";
 import { Slider, LineEdit } from "std-widgets.slint";
+import { I18n } from "i18n.slint";
 
 /// 一个可调的行程值，单位 0.001 mm；offset 是它在性能报文里的位置
 export struct PerfField { offset: int, label: string, value: int, min: int, max: int, mixed: bool }
@@ -42,7 +43,7 @@ component FieldRow inherits VerticalLayout {
     init => { root.show(root.field.value); }
     HorizontalLayout {
         Label { text: root.field.label; font-size: 12px; horizontal-stretch: 1; }
-        Label { text: root.field.mixed ? "各键不同" : ""; font-size: 11px; opacity: 0.6; }
+        Label { text: root.field.mixed ? I18n.tr("各键不同") : ""; font-size: 11px; opacity: 0.6; }
     }
     HorizontalLayout {
         spacing: 8px;
@@ -98,10 +99,10 @@ export component PerformancePage inherits VerticalLayout {
             horizontal-alignment: right;
             font-size: 12px;
             opacity: 0.7;
-            text: PerformanceData.calibrating ? "已校准 " + PerformanceData.calibrated + " / " + PerformanceData.total : "已选 " + PerformanceData.count + " 键";
+            text: PerformanceData.calibrating ? I18n.fill("已校准 {} / {}", [PerformanceData.calibrated, PerformanceData.total]) : I18n.fill("已选 {} 键", [PerformanceData.count]);
         }
         TextButton {
-            label: "校准磁轴";
+            label: I18n.tr("校准磁轴");
             enabled: !PerformanceData.calibrating && !root.confirming && PerformanceData.total > 0;
             clicked => { root.confirming = true; }
         }
@@ -133,9 +134,9 @@ export component PerformancePage inherits VerticalLayout {
             padding: 16px;
             spacing: 12px;
             alignment: start;
-            Label { text: "正在校准"; font-size: 14px; font-weight: 700; }
-            Label { text: "把每个按键按到底再松开，完成的按键会变绿。全部完成后用鼠标点“结束校准”。\n离开本页或关闭窗口也会自动结束。"; font-size: 12px; opacity: 0.7; wrap: word-wrap; }
-            HorizontalLayout { alignment: start; TextButton { label: "结束校准"; primary: true; clicked => { PerformanceData.stop(); } } }
+            Label { text: I18n.tr("正在校准"); font-size: 14px; font-weight: 700; }
+            Label { text: I18n.tr("把每个按键按到底再松开，完成的按键会变绿。全部完成后用鼠标点“结束校准”。\n离开本页或关闭窗口也会自动结束。"); font-size: 12px; opacity: 0.7; wrap: word-wrap; }
+            HorizontalLayout { alignment: start; TextButton { label: I18n.tr("结束校准"); primary: true; clicked => { PerformanceData.stop(); } } }
         }
     }
     if root.confirming && !PerformanceData.calibrating: Card {
@@ -144,13 +145,13 @@ export component PerformancePage inherits VerticalLayout {
             padding: 16px;
             spacing: 12px;
             alignment: start;
-            Label { text: "开始校准磁轴？"; font-size: 14px; font-weight: 700; }
-            Label { text: "校准期间键盘可能无法打字，也可能仍会触发系统快捷键。请先退出游戏、保存正在编辑的内容，并确保鼠标可用。\n校准结果会直接保存在键盘里。"; font-size: 12px; opacity: 0.7; wrap: word-wrap; }
+            Label { text: I18n.tr("开始校准磁轴？"); font-size: 14px; font-weight: 700; }
+            Label { text: I18n.tr("校准期间键盘可能无法打字，也可能仍会触发系统快捷键。请先退出游戏、保存正在编辑的内容，并确保鼠标可用。\n校准结果会直接保存在键盘里。"); font-size: 12px; opacity: 0.7; wrap: word-wrap; }
             HorizontalLayout {
                 alignment: start;
                 spacing: 8px;
-                TextButton { label: "开始校准"; primary: true; clicked => { root.confirming = false; PerformanceData.calibrate(); } }
-                TextButton { label: "取消"; clicked => { root.confirming = false; } }
+                TextButton { label: I18n.tr("开始校准"); primary: true; clicked => { root.confirming = false; PerformanceData.calibrate(); } }
+                TextButton { label: I18n.tr("取消"); clicked => { root.confirming = false; } }
             }
         }
     }
@@ -161,7 +162,7 @@ export component PerformancePage inherits VerticalLayout {
             height: 100%;
             horizontal-alignment: center;
             opacity: 0.6;
-            text: "点击上方按键进行选择，可多选。按键下方是触发行程（mm）。";
+            text: I18n.tr("点击上方按键进行选择，可多选。按键下方是触发行程（mm）。");
         }
         if PerformanceData.count > 0: HorizontalLayout {
             padding: 14px;
@@ -173,10 +174,10 @@ export component PerformancePage inherits VerticalLayout {
                 alignment: start;
                 HorizontalLayout {
                     spacing: 6px;
-                    TextButton { label: "普通模式"; primary: PerformanceData.mode == 0; horizontal-stretch: 1; clicked => { PerformanceData.edit(4, 0); } }
-                    TextButton { label: "RT 快速触发"; primary: PerformanceData.mode == 1; horizontal-stretch: 1; clicked => { PerformanceData.edit(4, 1); } }
+                    TextButton { label: I18n.tr("普通模式"); primary: PerformanceData.mode == 0; horizontal-stretch: 1; clicked => { PerformanceData.edit(4, 0); } }
+                    TextButton { label: I18n.tr("RT 快速触发"); primary: PerformanceData.mode == 1; horizontal-stretch: 1; clicked => { PerformanceData.edit(4, 1); } }
                 }
-                if PerformanceData.mode < 0: Label { text: "所选按键的模式不同，选择一种模式后可调整行程。"; font-size: 12px; opacity: 0.6; }
+                if PerformanceData.mode < 0: Label { text: I18n.tr("所选按键的模式不同，选择一种模式后可调整行程。"); font-size: 12px; opacity: 0.6; }
                 for f in PerformanceData.travel: FieldRow { field: f; commit(v) => { PerformanceData.edit(f.offset, v); } }
             }
             VerticalLayout {
@@ -184,9 +185,9 @@ export component PerformancePage inherits VerticalLayout {
                 preferred-width: 0px;
                 spacing: 6px;
                 alignment: start;
-                Label { height: 30px; text: "死区"; font-weight: 700; }
+                Label { height: 30px; text: I18n.tr("死区"); font-weight: 700; }
                 for f in PerformanceData.dead: FieldRow { field: f; commit(v) => { PerformanceData.edit(f.offset, v); } }
-                Label { text: "拖动滑块松手后写入；输入数值按回车写入。"; font-size: 11px; opacity: 0.5; }
+                Label { text: I18n.tr("拖动滑块松手后写入；输入数值按回车写入。"); font-size: 11px; opacity: 0.5; }
             }
         }
     }

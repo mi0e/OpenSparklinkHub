@@ -1,5 +1,5 @@
 //! 高级键页。
-use crate::{AdvancedData, Param, Slot, Widget, hid, keycodes, keymap::{Io, commit}};
+use crate::{AdvancedData, Param, Slot, Widget, hid, i18n::{fill, tr}, keycodes, keymap::{Io, commit}};
 use hidapi::HidError;
 use slint::{ComponentHandle, Model};
 use std::cell::RefCell;
@@ -133,7 +133,7 @@ fn plan(key: Pos, new: Binding, read: &mut dyn FnMut(Pos) -> Result<Binding, Hid
     if is_pair(new.mode) {
         let other = read(new.partner)?;
         if other.mode != 0 && !paired(&other, key) {
-            return Err(hid::error("第二个键已绑定高级键，请重新选择".into()));
+            return Err(hid::error(tr("第二个键已绑定高级键，请重新选择").into()));
         }
         writes.push((new.partner, mirror(key, &new)));
     }
@@ -182,11 +182,11 @@ impl State {
         let (Some(key), true) = (self.key, self.picking) else { return self.select(Some(i), "") };
         let Some(&(pos, code)) = self.keys.get(i) else { return };
         self.hint = if i == key {
-            "第二个键不能是它自己".into()
+            tr("第二个键不能是它自己").into()
         } else if !is_basic(code) {
-            "第二个键只能是基础按键".into()
+            tr("第二个键只能是基础按键").into()
         } else if self.saved[i].mode != 0 && !paired(&self.saved[i], self.keys[key].0) {
-            "该键已绑定高级键，请重新选择".into()
+            tr("该键已绑定高级键，请重新选择").into()
         } else {
             self.draft.partner = pos;
             self.draft.codes[1] = code;
@@ -209,8 +209,8 @@ impl State {
         }
         self.hint = match code {
             0 => String::new(),
-            _ if !is_basic(code) => "高级键只能触发「基础」分类里的按键".into(),
-            0xE0.. if self.draft.mode == END => "松开触发不支持 Ctrl、Shift、Alt、Win".into(),
+            _ if !is_basic(code) => tr("高级键只能触发「基础」分类里的按键").into(),
+            0xE0.. if self.draft.mode == END => tr("松开触发不支持 Ctrl、Shift、Alt、Win").into(),
             _ => String::new(),
         };
         if self.hint.is_empty() {
@@ -228,14 +228,14 @@ thread_local! {
 fn slot_labels(s: &State) -> Vec<String> {
     let key_name = |pos: Pos| s.index(pos).map_or("？".into(), |i| keycodes::name(s.keys[i].1));
     match s.draft.mode {
-        DKS => (1..=4).map(|i| format!("键 {i}")).collect(),
-        MPT => (1..=3).map(|i| format!("第 {i} 段触发")).collect(),
-        MT => vec!["单击触发".into(), "长按触发".into()],
-        TGL => vec!["持续触发".into()],
-        END => vec!["按下触发".into(), "松开触发".into()],
+        DKS => (1..=4).map(|i| fill("键 {}", &[&i])).collect(),
+        MPT => (1..=3).map(|i| fill("第 {} 段触发", &[&i])).collect(),
+        MT => vec![tr("单击触发").into(), tr("长按触发").into()],
+        TGL => vec![tr("持续触发").into()],
+        END => vec![tr("按下触发").into(), tr("松开触发").into()],
         SOCD | RS => {
-            let other = if s.draft.partner == NO_PARTNER { "第二个键".into() } else { key_name(s.draft.partner) };
-            vec![format!("{} 触发", s.key.map_or(String::new(), |i| keycodes::name(s.keys[i].1))), format!("{other} 触发")]
+            let other = if s.draft.partner == NO_PARTNER { tr("第二个键").into() } else { key_name(s.draft.partner) };
+            vec![fill("{} 触发", &[&s.key.map_or(String::new(), |i| keycodes::name(s.keys[i].1))]), fill("{} 触发", &[&other])]
         }
         _ => Vec::new(),
     }
@@ -246,7 +246,7 @@ fn render_status(w: &Widget, s: &State) {
     let data = w.global::<AdvancedData>();
     let changed = s.key.is_some_and(|i| s.draft != s.saved[i]);
     let bindable = s.key.is_some_and(|i| is_basic(s.keys[i].1));
-    let problem = if s.picking { "在上方键盘点选第二个键" } else { problem(&s.draft) };
+    let problem = tr(if s.picking { "在上方键盘点选第二个键" } else { problem(&s.draft) });
     let hint = if !s.hint.is_empty() { &s.hint } else if (changed || s.picking) && bindable { problem } else { "" };
     data.set_hint(hint.into());
     data.set_can_apply(changed && bindable && problem.is_empty());
@@ -258,11 +258,11 @@ fn render(w: &Widget) {
     STATE.with_borrow(|s| {
         let data = w.global::<AdvancedData>();
         let partner = s.index(s.draft.partner);
-        data.set_notes(crate::model(s.saved.iter().map(|b| NAMES.get(b.mode as usize).copied().unwrap_or("未知").into())));
+        data.set_notes(crate::model(s.saved.iter().map(|b| NAMES.get(b.mode as usize).copied().unwrap_or(tr("未知")).into())));
         data.set_selected(crate::model((0..s.keys.len()).map(|i| s.key == Some(i) || s.key.is_some() && partner == Some(i))));
         let name = |i: usize| keycodes::name(s.keys[i].1);
         let title = match (s.key, partner) {
-            (Some(a), Some(b)) => format!("{} 与 {}", name(a), name(b)),
+            (Some(a), Some(b)) => fill("{} 与 {}", &[&name(a), &name(b)]),
             (Some(a), None) => name(a),
             _ => String::new(),
         };
@@ -275,19 +275,19 @@ fn render(w: &Widget) {
             Slot {
                 label: label.into(),
                 code: code.into(),
-                name: if code == 0 { "点击选择".into() } else { keycodes::name(code).into() },
+                name: if code == 0 { tr("点击选择").into() } else { keycodes::name(code).into() },
                 steps: crate::model(STEPS.iter().filter(|_| s.draft.mode == DKS).map(|m| s.draft.trps[i] & m == *m).collect::<Vec<_>>()),
             }
         })));
         data.set_params(crate::model(params(s.draft.mode).iter().zip(s.draft.values).map(|(p, v)| Param {
-            label: p.0.into(),
+            label: tr(p.0).into(),
             value: v.into(),
             minimum: p.1.into(),
             maximum: p.2.into(),
             travel: p.3,
         }).collect::<Vec<_>>()));
         data.set_priorities(crate::model(match (s.draft.mode, s.key, partner) {
-            (SOCD, Some(a), Some(b)) => vec!["后覆盖".into(), format!("{} 优先", name(a)).into(), format!("{} 优先", name(b)).into(), "相抵消".into()],
+            (SOCD, Some(a), Some(b)) => vec![tr("后覆盖").into(), fill("{} 优先", &[&name(a)]).into(), fill("{} 优先", &[&name(b)]).into(), tr("相抵消").into()],
             _ => Vec::new(),
         }));
         data.set_priority(s.draft.priority.into());
@@ -327,7 +327,7 @@ fn write(new: Binding, message: &'static str) {
                     if let Some(i) = s.index(pos) { s.saved[i] = b }
                 }
                 // 写入期间可能已经点选了别的键
-                if s.key.is_some_and(|i| s.keys[i].0 == key) { s.select(s.key, message) }
+                if s.key.is_some_and(|i| s.keys[i].0 == key) { s.select(s.key, tr(message)) }
             });
             render(w);
         },

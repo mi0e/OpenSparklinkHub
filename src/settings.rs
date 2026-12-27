@@ -1,5 +1,5 @@
 //! 设备设置页。
-use crate::{SettingsData, Widget, hid};
+use crate::{SettingsData, Widget, hid, i18n::tr};
 use hidapi::{HidDevice, HidError};
 use slint::{ComponentHandle, Model};
 use std::{cell::RefCell, thread::sleep, time::{Duration, Instant}};
@@ -61,7 +61,7 @@ fn read(dev: &HidDevice) -> Result<State, HidError> {
 }
 
 fn verify(ok: bool) -> Result<(), HidError> {
-    if ok { Ok(()) } else { Err(hid::error("键盘没有接受这次改动".into())) }
+    if ok { Ok(()) } else { Err(hid::error(tr("键盘没有接受这次改动").into())) }
 }
 
 /// 切换回报率时键盘可能重新枚举，原来的句柄随之失效，所以反复重新打开，直到读回新值。
@@ -123,7 +123,7 @@ fn change(w: &slint::Weak<Widget>, reload: bool, work: impl FnOnce(&HidDevice) -
         move |dev| {
             let error = work(dev).err();
             // 键盘可能已重新枚举，重新打开再读
-            let state = hid::with_device(|dev, _| read(dev))?.ok_or_else(|| hid::error("键盘已断开".into()))?;
+            let state = hid::with_device(|dev, _| read(dev))?.ok_or_else(|| hid::error(tr("键盘已断开").into()))?;
             Ok((state, error.map(|e| e.to_string())))
         },
         move |w, result| {
@@ -141,7 +141,7 @@ fn change(w: &slint::Weak<Widget>, reload: bool, work: impl FnOnce(&HidDevice) -
 
 pub fn bind(w: &Widget) {
     let data = w.global::<SettingsData>();
-    data.set_sleeps(crate::model(SLEEP.map(|m| if m == 0 { "永不".into() } else { slint::format!("{m}") })));
+    data.set_sleeps(crate::model(SLEEP.map(|m| if m == 0 { tr("永不").into() } else { slint::format!("{m}") })));
     data.on_clean_name(|text| clean_name(&text).into());
     let weak = w.as_weak();
     data.on_set_rate(move |i| {

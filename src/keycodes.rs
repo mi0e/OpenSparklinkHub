@@ -1,22 +1,22 @@
 //! 键码表，取自网页驱动。未收录手柄、三模和第 2/3 装饰灯的键码。
-use crate::{Keycode, KeycodeData, Widget};
+use crate::{Keycode, KeycodeData, Widget, i18n::tr};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 pub fn name(code: u16) -> String {
-    TABLE.iter().find(|k| k.0 == code).map_or_else(|| format!("0x{code:04X}"), |k| k.1.to_string())
+    TABLE.iter().find(|k| k.0 == code).map_or_else(|| format!("0x{code:04X}"), |k| tr(k.1).to_string())
 }
 
 pub fn bind(w: &Widget) {
     let mut groups: Vec<(&str, Vec<Keycode>)> = Vec::new();
     for &(code, name, category) in TABLE {
-        let key = Keycode { code: code.into(), name: name.into() };
+        let key = Keycode { code: code.into(), name: tr(name).into() };
         match groups.iter_mut().find(|g| g.0 == category) {
             Some(g) => g.1.push(key),
             None => groups.push((category, vec![key])),
         }
     }
     groups.sort_by_key(|g| g.0 != "基础");
-    let (names, keys): (Vec<_>, Vec<_>) = groups.into_iter().map(|(n, k)| (n.into(), ModelRc::new(VecModel::from(k)))).unzip();
+    let (names, keys): (Vec<_>, Vec<_>) = groups.into_iter().map(|(n, k)| (tr(n).into(), ModelRc::new(VecModel::from(k)))).unzip();
     let data = w.global::<KeycodeData>();
     data.set_categories(ModelRc::new(VecModel::from(names)));
     data.set_groups(ModelRc::new(VecModel::from(keys)));

@@ -2,6 +2,7 @@ import { Slider } from "std-widgets.slint";
 import { Theme, Label, Clickable } from "controls.slint";
 import { Keyboard, KeyPicker } from "keyboard.slint";
 import { Chip } from "keymap.slint";
+import { I18n } from "i18n.slint";
 
 /// 一个触发按键；steps 只有动态键程使用，对应 7 个触发点。
 export struct Slot { label: string, code: int, name: string, steps: [bool] }
@@ -40,26 +41,26 @@ export global AdvancedData {
 component Editor inherits VerticalLayout {
     callback choose(int);
     property <[string]> descriptions: [
-        "这个键还没有高级功能，在上面选择一种。",
-        "圆点是经过触发点的瞬间，方块是两点之间的过程，点亮即在该处触发。",
-        "按得越深，依次触发不同的按键。",
-        "单击和长按触发不同的按键。",
-        "按一下持续触发，再按一下停止。",
-        "按下和松开各触发一个按键。",
-        "两个键同时按下时，按设定的优先级输出。",
-        "两个键同时按下时，触发按得更深的那个。",
+        I18n.tr("这个键还没有高级功能，在上面选择一种。"),
+        I18n.tr("圆点是经过触发点的瞬间，方块是两点之间的过程，点亮即在该处触发。"),
+        I18n.tr("按得越深，依次触发不同的按键。"),
+        I18n.tr("单击和长按触发不同的按键。"),
+        I18n.tr("按一下持续触发，再按一下停止。"),
+        I18n.tr("按下和松开各触发一个按键。"),
+        I18n.tr("两个键同时按下时，按设定的优先级输出。"),
+        I18n.tr("两个键同时按下时，触发按得更深的那个。"),
     ];
-    property <[string]> steps: ["按下最小", "保持", "按下最大", "触底保持", "抬起最大", "保持", "抬起最小"];
+    property <[string]> steps: [I18n.tr("按下最小"), I18n.tr("保持"), I18n.tr("按下最大"), I18n.tr("触底保持"), I18n.tr("抬起最大"), I18n.tr("保持"), I18n.tr("抬起最小")];
     spacing: 8px;
     HorizontalLayout {
         height: 22px;
         spacing: 12px;
         Label { text: AdvancedData.title; font-weight: 600; }
-        Label { text: AdvancedData.bindable ? root.descriptions[AdvancedData.mode] : "高级键只能绑定在基础按键上，请换一个键或先改键。"; opacity: 0.6; font-size: 12px; horizontal-stretch: 1; }
+        Label { text: AdvancedData.bindable ? root.descriptions[AdvancedData.mode] : I18n.tr("高级键只能绑定在基础按键上，请换一个键或先改键。"); opacity: 0.6; font-size: 12px; horizontal-stretch: 1; }
     }
     if AdvancedData.bindable && (AdvancedData.mode == 4 || AdvancedData.mode == 6): Label {
         height: 18px;
-        text: AdvancedData.mode == 6 ? "注意：CS2 等竞技游戏已禁用 SOCD，使用可能导致封号。" : "注意：TGL 可能违反游戏的“禁止宏”规则，建议进游戏前删除。";
+        text: AdvancedData.mode == 6 ? I18n.tr("注意：CS2 等竞技游戏已禁用 SOCD，使用可能导致封号。") : I18n.tr("注意：TGL 可能违反游戏的“禁止宏”规则，建议进游戏前删除。");
         font-size: 12px;
         color: rgb(214, 120, 30);
     }
@@ -86,7 +87,7 @@ component Editor inherits VerticalLayout {
                 spacing: 6px;
                 Label { width: slot.steps.length > 0 ? 40px : 100px; text: slot.label; font-size: 12px; opacity: 0.7; }
                 Clickable {
-                    label: slot.label + "，" + slot.name + "，点击更换";
+                    label: I18n.fill("{}，{}，点击更换", [slot.label, slot.name]);
                     width: 90px;
                     background: self.lit ? Theme.hover : Theme.card;
                     border-width: 1px;
@@ -96,7 +97,7 @@ component Editor inherits VerticalLayout {
                 }
                 if slot.steps.length > 0: HorizontalLayout {
                     for on[step] in slot.steps: Clickable {
-                        label: slot.label + "，" + root.steps[step] + (on ? "，已开启" : "，已关闭");
+                        label: I18n.fill(on ? "{}，{}，已开启" : "{}，{}，已关闭", [slot.label, root.steps[step]]);
                         enabled: slot.code > 0;
                         width: 46px;
                         opacity: self.enabled ? 1 : 0.3;
@@ -140,10 +141,10 @@ component Editor inherits VerticalLayout {
         height: 30px;
         spacing: 6px;
         Label { text: AdvancedData.hint; horizontal-stretch: 1; color: rgb(214, 120, 30); }
-        if AdvancedData.has-partner: Chip { label: "重选第二个键"; clicked => { AdvancedData.pick-partner(); } }
-        Chip { label: "删除绑定"; enabled: AdvancedData.can-remove; clicked => { AdvancedData.remove(); } }
-        Chip { label: "放弃修改"; enabled: AdvancedData.can-revert; clicked => { AdvancedData.revert(); } }
-        Chip { label: "应用"; active: true; enabled: AdvancedData.can-apply; clicked => { AdvancedData.apply(); } }
+        if AdvancedData.has-partner: Chip { label: I18n.tr("重选第二个键"); clicked => { AdvancedData.pick-partner(); } }
+        Chip { label: I18n.tr("删除绑定"); enabled: AdvancedData.can-remove; clicked => { AdvancedData.remove(); } }
+        Chip { label: I18n.tr("放弃修改"); enabled: AdvancedData.can-revert; clicked => { AdvancedData.revert(); } }
+        Chip { label: I18n.tr("应用"); active: true; enabled: AdvancedData.can-apply; clicked => { AdvancedData.apply(); } }
     }
 }
 
@@ -163,7 +164,7 @@ export component AdvancedPage inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: 4px;
-        for name[i] in ["动态键程 DKS", "多段触发 MPT", "双效点击 MT", "火力开关 TGL", "松开触发 END", "设定优先 SOCD", "迅洁 RS"]: Chip {
+        for name[i] in [I18n.tr("动态键程 DKS"), I18n.tr("多段触发 MPT"), I18n.tr("双效点击 MT"), I18n.tr("火力开关 TGL"), I18n.tr("松开触发 END"), I18n.tr("设定优先 SOCD"), I18n.tr("迅洁 RS")]: Chip {
             horizontal-stretch: 1;
             label: name;
             enabled: AdvancedData.bindable;
@@ -173,7 +174,7 @@ export component AdvancedPage inherits VerticalLayout {
     }
     if !AdvancedData.has-key: Label {
         vertical-stretch: 1;
-        text: "点选上方的一个键，查看或设置它的高级功能。";
+        text: I18n.tr("点选上方的一个键，查看或设置它的高级功能。");
         horizontal-alignment: center;
         opacity: 0.6;
     }
@@ -187,10 +188,10 @@ export component AdvancedPage inherits VerticalLayout {
         HorizontalLayout {
             height: 30px;
             spacing: 6px;
-            Label { text: "为「" + AdvancedData.slots[root.choosing].label + "」选择按键"; font-weight: 600; }
+            Label { text: I18n.fill("为「{}」选择按键", [AdvancedData.slots[root.choosing].label]); font-weight: 600; }
             Label { text: AdvancedData.hint; horizontal-stretch: 1; color: rgb(214, 120, 30); }
-            Chip { label: "清除"; clicked => { AdvancedData.set-code(root.choosing, 0); root.choosing = -1; } }
-            Chip { label: "返回"; clicked => { root.choosing = -1; } }
+            Chip { label: I18n.tr("清除"); clicked => { AdvancedData.set-code(root.choosing, 0); root.choosing = -1; } }
+            Chip { label: I18n.tr("返回"); clicked => { root.choosing = -1; } }
         }
         KeyPicker {
             vertical-stretch: 1;

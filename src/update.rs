@@ -1,5 +1,5 @@
 //! 从 GitHub Release 更新程序自身：检查版本、下载并校验、替换 exe、重新启动。
-use crate::{UpdateData, Widget, with_widget};
+use crate::{UpdateData, Widget, i18n::{fill, tr}, with_widget};
 use slint::{Global, invoke_from_event_loop};
 use std::{cell::{Cell, RefCell}, fs, path::Path, process::Command, ptr::{null, null_mut}, thread, time::{Duration, Instant}};
 use windows_sys::Win32::{Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash}, System::Com::Urlmon::URLDownloadToFileW};
@@ -45,9 +45,9 @@ fn name([a, b, c]: [u32; 3]) -> String {
 /// 使用系统的代理和证书设置，会一直阻塞到下载结束。
 fn download(url: &str, to: &Path) -> Result<(), String> {
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (url, to) = (wide(url), wide(to.to_str().ok_or("程序所在路径包含无法识别的字符")?));
+    let (url, to) = (wide(url), wide(to.to_str().ok_or(tr("程序所在路径包含无法识别的字符"))?));
     let code = unsafe { URLDownloadToFileW(null_mut(), url.as_ptr(), to.as_ptr(), 0, null_mut()) };
-    if code >= 0 { Ok(()) } else { Err(format!("无法从 GitHub 获取更新（{code:08X}）")) }
+    if code >= 0 { Ok(()) } else { Err(fill("无法从 GitHub 获取更新（{}）", &[&format!("{code:08X}")])) }
 }
 
 fn sha256(data: &[u8]) -> String {
@@ -62,7 +62,7 @@ fn latest() -> Result<Release, String> {
     download(&format!("{RELEASES}/latest/download/version.txt"), &file)?;
     let text = fs::read_to_string(&file);
     let _ = fs::remove_file(&file);
-    text.ok().as_deref().and_then(parse_release).ok_or_else(|| "无法识别版本信息".into())
+    text.ok().as_deref().and_then(parse_release).ok_or_else(|| tr("无法识别版本信息").into())
 }
 
 /// 运行中的 exe 不能覆盖但可以改名；新版本启动不了就换回旧版本。
@@ -71,15 +71,15 @@ fn install(release: &Release) -> Result<(), String> {
     let (new, old) = (exe.with_extension("new"), exe.with_extension("old"));
     let result = download(&format!("{RELEASES}/download/{}/sparklink.exe", name(release.version)), &new).and_then(|_| {
         if sha256(&fs::read(&new).map_err(|e| e.to_string())?) != release.sha256 {
-            return Err("下载的文件不完整，请重试".into());
+            return Err(tr("下载的文件不完整，请重试").into());
         }
-        fs::rename(&exe, &old).map_err(|e| format!("无法替换程序：{e}"))?;
+        fs::rename(&exe, &old).map_err(|e| fill("无法替换程序：{}", &[&e]))?;
         fs::rename(&new, &exe)
             .and_then(|_| Command::new(&exe).args(["--updated", &std::process::id().to_string()]).spawn())
             .map(drop)
             .map_err(|e| {
                 let _ = fs::rename(&old, &exe);
-                format!("无法启动新版本：{e}")
+                fill("无法启动新版本：{}", &[&e])
             })
     });
     let _ = fs::remove_file(&new);
@@ -104,12 +104,12 @@ fn set(state: State) {
 
 fn show(w: &Widget) {
     let (label, busy, ready) = STATE.with_borrow(|s| match s {
-        State::Idle => ("检查更新".into(), false, false),
-        State::Checking => ("正在检查…".into(), true, false),
-        State::Latest => ("已是最新版本".into(), false, false),
-        State::Ready(r) => (format!("更新到 {}", name(r.version)), false, true),
-        State::Installing => ("正在更新…".into(), true, false),
-        State::Failed => ("更新失败，重试".into(), false, false),
+        State::Idle => (tr("检查更新").into(), false, false),
+        State::Checking => (tr("正在检查…").into(), true, false),
+        State::Latest => (tr("已是最新版本").into(), false, false),
+        State::Ready(r) => (fill("更新到 {}", &[&name(r.version)]), false, true),
+        State::Installing => (tr("正在更新…").into(), true, false),
+        State::Failed => (tr("更新失败，重试").into(), false, false),
     });
     let ui = UpdateData::get(w);
     ui.set_label(label.into());

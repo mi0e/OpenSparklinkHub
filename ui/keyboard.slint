@@ -1,5 +1,6 @@
 import { Theme, Label, Clickable } from "controls.slint";
 import { ScrollView } from "std-widgets.slint";
+import { I18n } from "i18n.slint";
 
 export struct Key {
     /// 键盘内部的行列号，读写单个按键时使用
@@ -35,7 +36,7 @@ export component Keyboard inherits Rectangle {
         y: key.y * root.unit;
         width: key.w * root.unit - 4px;
         height: root.unit - 4px;
-        label: key.label + (root.notes[i] != "" ? "，" + root.notes[i] : "") + (on ? "，已选中" : "");
+        label: key.label + (root.notes[i] != "" ? ", " + root.notes[i] : "") + (on ? I18n.tr("，已选中") : "");
         background: on ? Theme.accent : self.lit ? Theme.hover : tint.alpha > 0 ? tint : Theme.card;
         border-width: tint.alpha > 0 ? 2px : 0px;
         border-color: Theme.hover;

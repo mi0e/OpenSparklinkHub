@@ -1,5 +1,5 @@
 //! 宏页。编辑只留在内存里，点“保存到键盘”才写入；切换宏、离开页面都不会丢。
-use crate::{MacroAction, MacroEntry, MacrosData, WIDGET, Widget, hid, keycodes};
+use crate::{MacroAction, MacroEntry, MacrosData, WIDGET, Widget, hid, i18n::{fill, tr}, keycodes};
 use hidapi::{HidDevice, HidError};
 use slint::{Global, Model, ModelRc, VecModel};
 use std::cell::RefCell;
@@ -8,6 +8,8 @@ use std::cell::RefCell;
 const BLOCK: usize = 15;
 const DOWN: u32 = 1 << 31;
 const MAX_DELAY: i32 = 0x7FFF;
+/// 重复次数的特殊值，表示无限循环
+const ENDLESS: u16 = 0xFFFF;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Macro {
@@ -43,10 +45,12 @@ pub fn sync<T: Clone + PartialEq + 'static>(model: &ModelRc<T>, items: Vec<T>) {
     }
 }
 
-/// 模式 4、5 按住循环，次数固定写 65535；其余为 1..=9999，未设置过的宏按 1 次。
+/// 模式 4、5 按住循环，次数固定为无限；其余为 1..=9999，未设置过的宏按 1 次。
+/// 只有模式 2、3 再按一次能停下，可以选无限；模式 0、1 无限循环就停不下来了。
 fn normalize(mode: u8, repeat: u16) -> (u8, u16) {
     match mode {
-        4 | 5 => (mode, 0xFFFF),
+        4 | 5 => (mode, ENDLESS),
+        2 | 3 if repeat == ENDLESS => (mode, ENDLESS),
         0..=3 if (1..=9999).contains(&repeat) => (mode, repeat),
         0..=3 => (mode, 1),
         _ => (0, 1),
@@ -91,7 +95,7 @@ fn write_macro(dev: &HidDevice, id: u8, m: &Macro) -> Result<(usize, Vec<Macro>)
     let (total, all) = read_all(dev)?;
     let others: usize = all.iter().enumerate().filter(|(i, _)| *i != id as usize).map(|(_, m)| m.actions.len()).sum();
     if others + m.actions.len() > total {
-        return Err(hid::error(format!("所有宏合计最多 {total} 个动作，请先删减")));
+        return Err(hid::error(fill("所有宏合计最多 {} 个动作，请先删减", &[&total])));
     }
     // 与网页一致：先写动作数，再写数据
     hid::query(dev, &mode_packet(id, m))?;
@@ -99,7 +103,7 @@ fn write_macro(dev: &HidDevice, id: u8, m: &Macro) -> Result<(usize, Vec<Macro>)
         hid::query(dev, &packet)?;
     }
     let after = read_all(dev)?;
-    if after.1.get(id as usize) == Some(m) { Ok(after) } else { Err(hid::error("宏写入后读回不一致，请重试".into())) }
+    if after.1.get(id as usize) == Some(m) { Ok(after) } else { Err(hid::error(tr("宏写入后读回不一致，请重试").into())) }
 }
 
 impl State {
@@ -145,7 +149,7 @@ fn show(w: &Widget) {
         let m = s.edits.get(s.current).unwrap_or(&empty);
         s.selected = s.selected.min(m.actions.len().saturating_sub(1));
         sync(&ui.get_macros(), s.edits.iter().enumerate().map(|(i, m)| MacroEntry {
-            name: format!("宏 {}", i + 1).into(),
+            name: fill("宏 {}", &[&(i + 1)]).into(),
             count: m.actions.len() as i32,
             dirty: s.saved.get(i) != Some(m),
         }).collect());
@@ -192,7 +196,12 @@ pub fn bind(w: &Widget) {
         s.selected = 0;
     }));
     ui.on_choose_action(|i| update(|s| s.selected = i as usize));
-    ui.on_set_mode(|mode| edit(|m| (m.mode, m.repeat) = normalize(mode as u8, m.repeat)));
+    ui.on_set_mode(|mode| edit(|m| {
+        // 按住循环的无限是固定的，换成点击模式时不能沿用
+        let repeat = if m.mode > 3 { 1 } else { m.repeat };
+        (m.mode, m.repeat) = normalize(mode as u8, repeat);
+    }));
+    ui.on_toggle_endless(|| edit(|m| (m.mode, m.repeat) = normalize(m.mode, if m.repeat == ENDLESS { 1 } else { ENDLESS })));
     ui.on_set_repeat(|n| edit(|m| (m.mode, m.repeat) = normalize(m.mode, n.clamp(1, 9999) as u16)));
     ui.on_set_delay(|ms| update(|s| s.alter(|a| a & !(0x7FFF << 16) | (ms.clamp(1, MAX_DELAY) as u32) << 16)));
     ui.on_set_key(|code, replace| {
@@ -243,7 +252,9 @@ mod tests {
 
     #[test]
     fn normalizes_repeat() {
-        assert_eq!([(0, 0), (3, 9999), (2, 0xFFFF), (5, 7), (0xFF, 0xFFFF)].map(|(m, r)| normalize(m, r)), [(0, 1), (3, 9999), (2, 1), (5, 0xFFFF), (0, 1)]);
+        assert_eq!([(0, 0), (3, 9999), (3, 10000), (5, 7), (0xFF, ENDLESS)].map(|(m, r)| normalize(m, r)), [(0, 1), (3, 9999), (3, 1), (5, ENDLESS), (0, 1)]);
+        // 再按一次停不下来的模式不能无限循环
+        assert_eq!([0, 1, 2, 3].map(|m| normalize(m, ENDLESS).1), [1, 1, ENDLESS, ENDLESS]);
     }
 
     #[test]

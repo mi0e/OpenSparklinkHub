@@ -1,6 +1,7 @@
 import { Slider, LineEdit } from "std-widgets.slint";
 import { Theme, Label, Clickable, TextButton } from "controls.slint";
 import { Board, Keyboard } from "keyboard.slint";
+import { I18n } from "i18n.slint";
 
 export global LightingData {
     in property <[string]> areas;
@@ -55,12 +56,13 @@ export component Choices inherits Rectangle {
         y: floor(i / root.columns) * 36px;
         width: root.pitch - 6px;
         height: 30px;
-        label: name + (on ? "，当前" : "");
+        label: name + (on ? I18n.tr("，当前") : "");
         enabled: root.enabled;
         opacity: root.enabled ? 1 : 0.5;
         background: on ? Theme.accent : self.lit ? Theme.hover : Theme.card;
         clicked => { if (!on) { root.picked(i); } }
-        Label { width: parent.width - 6px; text: name; font-size: 12px; horizontal-alignment: center; color: on ? white : Theme.text; }
+        // 高度留足：名称要用备用字体时行高略大，刚好贴合的话 Slint 会整行不画
+        Label { width: parent.width - 6px; height: 100%; text: name; font-size: 12px; horizontal-alignment: center; color: on ? white : Theme.text; }
     }
 }
 
@@ -131,10 +133,10 @@ component EffectView inherits VerticalLayout {
         HorizontalLayout {
             horizontal-stretch: 1;
             spacing: 10px;
-            Label { text: "开关"; opacity: 0.6; }
+            Label { text: I18n.tr("开关"); opacity: 0.6; }
             Choices {
                 horizontal-stretch: 1;
-                names: LightingData.double ? ["关闭", "仅下灯", "仅上灯", "全开"] : ["关闭", "开启"];
+                names: LightingData.double ? [I18n.tr("关闭"), I18n.tr("仅下灯"), I18n.tr("仅上灯"), I18n.tr("全开")] : [I18n.tr("关闭"), I18n.tr("开启")];
                 current: LightingData.power;
                 picked(i) => { LightingData.set-base(0, i); }
             }
@@ -142,16 +144,16 @@ component EffectView inherits VerticalLayout {
         HorizontalLayout {
             width: 220px;
             spacing: 10px;
-            Label { text: "方向"; opacity: 0.6; }
+            Label { text: I18n.tr("方向"); opacity: 0.6; }
             Choices {
                 horizontal-stretch: 1;
-                names: ["正向", "反向"];
+                names: [I18n.tr("正向"), I18n.tr("反向")];
                 current: LightingData.direction;
                 picked(i) => { LightingData.set-base(4, i); }
             }
         }
     }
-    Label { text: "灯效模式"; opacity: 0.6; }
+    Label { text: I18n.tr("灯效模式"); opacity: 0.6; }
     Choices {
         names: LightingData.effects;
         columns: 10;
@@ -160,16 +162,16 @@ component EffectView inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: 24px;
-        SliderRow { name: "亮度"; value <=> LightingData.brightness; released => { LightingData.set-base(2, round(self.value)); } }
-        SliderRow { name: "速度"; value <=> LightingData.speed; released => { LightingData.set-base(3, round(self.value)); } }
+        SliderRow { name: I18n.tr("亮度"); value <=> LightingData.brightness; released => { LightingData.set-base(2, round(self.value)); } }
+        SliderRow { name: I18n.tr("速度"); value <=> LightingData.speed; released => { LightingData.set-base(3, round(self.value)); } }
     }
-    Label { text: "颜色预设"; opacity: 0.6; }
+    Label { text: I18n.tr("颜色预设"); opacity: 0.6; }
     HorizontalLayout {
         spacing: 8px;
         height: 34px;
         for swatch[i] in LightingData.palette: Clickable {
             property <bool> on: i == LightingData.preset;
-            label: (i == 0 ? "炫彩" : "颜色预设 " + (i + 1)) + (on ? "，当前" : "");
+            label: (i == 0 ? I18n.tr("炫彩") : I18n.fill("颜色预设 {}", [i + 1])) + (on ? I18n.tr("，当前") : "");
             horizontal-stretch: 1;
             border-width: on ? 3px : 1px;
             border-color: on ? Theme.accent : self.lit ? Theme.text : Theme.hover;
@@ -184,13 +186,13 @@ component EffectView inherits VerticalLayout {
             }
         }
     }
-    if LightingData.preset == 0: Label { height: 86px; text: "第 1 个预设是固定的炫彩，不能改颜色。选其他预设后可在这里调色。"; opacity: 0.6; }
+    if LightingData.preset == 0: Label { height: 86px; text: I18n.tr("第 1 个预设是固定的炫彩，不能改颜色。选其他预设后可在这里调色。"); opacity: 0.6; }
     if LightingData.preset != 0: ColorEditor {
         height: 86px;
         color <=> LightingData.preset-color;
         committed => { LightingData.set-preset-color(self.color); }
     }
-    if LightingData.main: Label { text: "色彩校正（红、绿、蓝灯珠的强度）"; opacity: 0.6; }
+    if LightingData.main: Label { text: I18n.tr("色彩校正（红、绿、蓝灯珠的强度）"); opacity: 0.6; }
     if LightingData.main: HorizontalLayout {
         spacing: 24px;
         function apply() { LightingData.set-correction(round(LightingData.red), round(LightingData.green), round(LightingData.blue)); }
@@ -216,7 +218,7 @@ component Led inherits Clickable {
 component KeyView inherits VerticalLayout {
     property <color> pen: rgb(255, 255, 255);
     spacing: 12px;
-    Label { text: "自定义的颜色覆盖在当前灯效之上；清除后该灯恢复跟随灯效。"; opacity: 0.6; font-size: 12px; }
+    Label { text: I18n.tr("自定义的颜色覆盖在当前灯效之上；清除后该灯恢复跟随灯效。"); opacity: 0.6; font-size: 12px; }
     HorizontalLayout {
         alignment: center;
         board := Keyboard {
@@ -230,17 +232,17 @@ component KeyView inherits VerticalLayout {
                 width: self.pitch;
                 height: board.unit - 4px;
                 cell: LightingData.key-cells + i;
-                label: "空格灯 " + (i + 1) + (LightingData.selected[self.cell] ? "，已选中" : "");
+                label: I18n.fill("空格灯 {}", [i + 1]) + (LightingData.selected[self.cell] ? I18n.tr("，已选中") : "");
             }
         }
     }
     HorizontalLayout {
         spacing: 8px;
-        TextButton { width: 84px; label: "全选"; clicked => { LightingData.select-all(true); } }
-        TextButton { width: 84px; label: "取消选择"; clicked => { LightingData.select-all(false); } }
+        TextButton { width: 84px; label: I18n.tr("全选"); clicked => { LightingData.select-all(true); } }
+        TextButton { width: 84px; label: I18n.tr("取消选择"); clicked => { LightingData.select-all(false); } }
         Rectangle { }
-        TextButton { width: 110px; label: "清除所选颜色"; clicked => { LightingData.clear(); } }
-        TextButton { width: 110px; label: "给所选上色"; primary: true; clicked => { LightingData.paint(root.pen); } }
+        TextButton { width: 110px; label: I18n.tr("清除所选颜色"); clicked => { LightingData.clear(); } }
+        TextButton { width: 110px; label: I18n.tr("给所选上色"); primary: true; clicked => { LightingData.paint(root.pen); } }
     }
     ColorEditor { height: 86px; color <=> root.pen; }
     Rectangle { vertical-stretch: 1; }
@@ -253,7 +255,7 @@ export component LightingPage inherits VerticalLayout {
     if LightingData.areas.length > 0: HorizontalLayout {
         Choices { width: LightingData.areas.length * 100px; names: LightingData.areas; current: LightingData.area; picked(i) => { LightingData.set-area(i); } }
         Rectangle { }
-        if LightingData.main: Choices { width: 200px; names: ["灯效", "逐灯上色"]; current: root.view; picked(i) => { root.view = i; } }
+        if LightingData.main: Choices { width: 200px; names: [I18n.tr("灯效"), I18n.tr("逐灯上色")]; current: root.view; picked(i) => { root.view = i; } }
     }
     if LightingData.areas.length > 0 && !root.painting: EffectView { }
     if LightingData.areas.length > 0 && root.painting: KeyView { }

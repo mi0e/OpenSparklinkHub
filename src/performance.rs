@@ -1,5 +1,5 @@
 //! 触发性能页：每键的触发行程、RT、死区，以及磁轴校准。
-use crate::{PerfField, PerformanceData, WIDGET, Widget, hid, macros::sync};
+use crate::{PerfField, PerformanceData, WIDGET, Widget, hid, i18n::{fill, tr}, macros::sync};
 use hidapi::{HidDevice, HidError};
 use slint::{Color, Global, SharedString};
 use std::{
@@ -81,7 +81,7 @@ fn fields(selected: &[Packet], precision: u16) -> (i32, Vec<PerfField>, Vec<Perf
     let range = range(selected);
     let field = |(at, label): (usize, &str)| {
         let (min, max) = limits(at, range, precision);
-        PerfField { offset: at as i32, label: label.into(), value: get(last, at).into(), min: min.into(), max: max.into(), mixed: mixed(at) }
+        PerfField { offset: at as i32, label: tr(label).into(), value: get(last, at).into(), min: min.into(), max: max.into(), mixed: mixed(at) }
     };
     let mode = if mixed(MODE) || last[MODE] > 1 { -1 } else { last[MODE].into() };
     let travel: &[(usize, &str)] = match mode {
@@ -153,7 +153,7 @@ fn write_key(dev: &HidDevice, (row, col): (u8, u8), at: usize, value: u16) -> Re
     let cmd = patch(&before, at, value);
     hid::exchange(dev, &cmd, 4)?;
     hid::query(dev, &[4, 1, row, col]).and_then(|r| {
-        if accepted(&cmd, &r) { Ok(r) } else { Err(hid::error("键盘没有接受改动，请刷新后重试".into())) }
+        if accepted(&cmd, &r) { Ok(r) } else { Err(hid::error(tr("键盘没有接受改动，请刷新后重试").into())) }
     })
 }
 
@@ -214,7 +214,7 @@ fn calibrate(dev: &HidDevice, keys: &[(u8, u8)]) -> Result<(), HidError> {
     let result = if STOP.load(SeqCst) { Ok(()) } else {
         let polled = poll(dev, keys);
         let ended = (0..3).any(|_| hid::query(dev, &[2, 6, 1]).is_ok());
-        if ended { polled } else { Err(hid::error("未能确认校准已结束。如果键盘无法打字，请重新插拔键盘。".into())) }
+        if ended { polled } else { Err(hid::error(tr("未能确认校准已结束。如果键盘无法打字，请重新插拔键盘。").into())) }
     };
     RUNNING.store(false, SeqCst);
     result
@@ -280,14 +280,14 @@ fn start_calibration() {
         match result {
             Some(()) => load(),
             // 右上角的错误会被下一次成功的读写清掉，这里要一直显示
-            None => ui.set_calibration_error(format!("校准中断：{}", w.get_error()).into()),
+            None => ui.set_calibration_error(fill("校准中断：{}", &[&w.get_error()]).into()),
         }
     });
 }
 
 pub fn bind(w: &Widget) {
     let ui = PerformanceData::get(w);
-    ui.set_presets(crate::model(PRESETS.map(SharedString::from)));
+    ui.set_presets(crate::model(PRESETS.map(|p| tr(p).into())));
     ui.set_notes(crate::model([]));
     ui.set_selected(crate::model([]));
     ui.set_tints(crate::model([]));

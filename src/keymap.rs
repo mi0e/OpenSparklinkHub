@@ -1,5 +1,5 @@
 //! 改键页。
-use crate::{KeymapData, Widget, hid, keycodes};
+use crate::{KeymapData, Widget, hid, i18n::{fill, tr}, keycodes};
 use hidapi::HidError;
 use slint::ComponentHandle;
 use std::{cell::RefCell, time::{Duration, Instant}};
@@ -49,7 +49,7 @@ fn wait_released(io: &mut Io, keys: &[Pos]) -> Result<(), HidError> {
         let at = 4 + col as usize * 2;
         while io(&[4, 3, 1, row])?[at..at + 2] != [0, 0] {
             if start.elapsed() > Duration::from_secs(1) {
-                return Err(hid::error("要修改的按键正被按着，请松开后重试".into()));
+                return Err(hid::error(tr("要修改的按键正被按着，请松开后重试").into()));
             }
             std::thread::sleep(Duration::from_millis(10));
         }
@@ -75,7 +75,7 @@ pub fn commit(io: &mut Io, prefix: usize, len: usize, writes: &[Vec<u8>]) -> Res
             undo.push(old[..len].to_vec());
             io(w)?;
             if io(&read)?[prefix..w.len()] != w[prefix..] {
-                return Err(hid::error("键盘没有按原样保存改动".into()));
+                return Err(hid::error(tr("键盘没有按原样保存改动").into()));
             }
         }
         Ok(())
@@ -83,7 +83,7 @@ pub fn commit(io: &mut Io, prefix: usize, len: usize, writes: &[Vec<u8>]) -> Res
     let Err(e) = write_all() else { return Ok(()) };
     // 每一条都要尝试，不能因为前一条失败就停下
     let failed = undo.iter().rev().filter(|old| io(old).is_err()).count();
-    Err(if failed == 0 { e } else { hid::error(format!("{e}；有 {failed} 个键没能恢复原值，请刷新后检查")) })
+    Err(if failed == 0 { e } else { hid::error(fill("{}；有 {} 个键没能恢复原值，请刷新后检查", &[&e, &failed])) })
 }
 
 fn is_fn(code: u16) -> bool {
@@ -130,21 +130,21 @@ fn render(w: &Widget) {
         data.set_selected(crate::model((0..s.map.codes.len()).map(|i| s.key == Some(i))));
         data.set_current(key.map_or(-1, |k| k.0.into()));
         data.set_title(match key {
-            Some((code, Some(default))) => format!("当前：{}　默认：{}", name(code), name(default)),
-            Some((code, None)) => format!("当前：{}　默认：读不到", name(code)),
+            Some((code, Some(default))) => fill("当前：{}　默认：{}", &[&name(code), &name(default)]),
+            Some((code, None)) => fill("当前：{}　默认：读不到", &[&name(code)]),
             None => String::new(),
         }.into());
         data.set_can_restore_key(key.is_some_and(|(code, default)| default.is_some_and(|d| d != code)));
         let known = !s.map.defaults.is_empty() && s.map.defaults.iter().all(Option::is_some);
         data.set_can_restore_layer(known && s.map.codes.iter().zip(&s.map.defaults).any(|(c, d)| Some(*c) != *d));
         let no_fn = s.layer == 0 && !s.map.codes.is_empty() && !s.map.codes.iter().any(|c| is_fn(*c));
-        data.set_hint(if no_fn { "注意：默认层已没有 Fn 键，无法进入 Fn 层".into() } else { s.hint.as_str().into() });
+        data.set_hint(if no_fn { tr("注意：默认层已没有 Fn 键，无法进入 Fn 层").into() } else { s.hint.as_str().into() });
         data.set_confirm(match s.pending {
-            Some(Pending::Key(code)) => format!("改为 {} 会把更高层同一位置的键清为穿透，继续吗？", name(code)),
+            Some(Pending::Key(code)) => fill("改为 {} 会把更高层同一位置的键清为穿透，继续吗？", &[&name(code)]),
             Some(Pending::Layer) => {
-                let layer = if s.layer == 0 { "默认层".to_string() } else { format!("Fn{} 层", s.layer) };
-                let note = if s.layer < 3 { "恢复为 Fn 的键，更高层同一位置会清为穿透" } else { "" };
-                format!("把{layer}全部恢复为默认？{note}")
+                let layer = if s.layer == 0 { tr("默认层").to_string() } else { fill("Fn{} 层", &[&s.layer]) };
+                let note = if s.layer < 3 { tr("恢复为 Fn 的键，更高层同一位置会清为穿透") } else { "" };
+                fill("把{}全部恢复为默认？{}", &[&layer, &note])
             }
             None => String::new(),
         }.into());
@@ -184,7 +184,7 @@ fn assign(code: u16) {
         move |dev| {
             // 网页驱动同样不允许：已绑定高级键的键不再按普通键码工作
             if hid::query(dev, &[6, 1, pos.0, pos.1]).is_ok_and(|r| r[4] != 0) {
-                return Err(hid::error("该键已绑定高级键，请先到「高级键」页删除绑定".into()));
+                return Err(hid::error(tr("该键已绑定高级键，请先到「高级键」页删除绑定").into()));
             }
             commit(&mut |cmd| hid::query(dev, cmd), 5, 7, &writes(layer, pos, code))
         },
@@ -192,7 +192,7 @@ fn assign(code: u16) {
             if written.is_some() && layer == 0 && is_fn(old) && !is_fn(code) {
                 STATE.with_borrow_mut(|s| {
                     let left = s.map.codes.iter().filter(|c| is_fn(**c)).count().saturating_sub(1);
-                    s.hint = format!("已覆盖 {}，默认层还剩 {left} 个 Fn 键", keycodes::name(old));
+                    s.hint = fill("已覆盖 {}，默认层还剩 {} 个 Fn 键", &[&keycodes::name(old), &left]);
                 });
             }
             finish(layer, written);
@@ -208,7 +208,7 @@ fn restore_layer() {
             let map = read_layer(&mut io, layer, &keys)?;
             let mut all = Vec::new();
             for ((pos, code), default) in keys.iter().zip(map.codes).zip(map.defaults) {
-                let default = default.ok_or_else(|| hid::error("读不到默认键码".into()))?;
+                let default = default.ok_or_else(|| hid::error(tr("读不到默认键码").into()))?;
                 if default != code {
                     all.extend(writes(layer, *pos, default));
                 }

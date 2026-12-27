@@ -6,6 +6,7 @@ import { LightingPage } from "lighting.slint";
 import { MacrosPage } from "macros.slint";
 import { SettingsPage } from "settings.slint";
 import { UpdateButton } from "update.slint";
+import { I18n } from "i18n.slint";
 
 /// 放大后的详细界面。
 export component Detail inherits HorizontalLayout {
@@ -20,7 +21,7 @@ export component Detail inherits HorizontalLayout {
     in-out property <int> page;
     callback picked(int);
     callback page-opened;
-    property <[string]> pages: ["配置", "触发性能", "改键", "高级键", "灯光", "宏", "设备设置"];
+    property <[string]> pages: [I18n.tr("配置"), I18n.tr("触发性能"), I18n.tr("改键"), I18n.tr("高级键"), I18n.tr("灯光"), I18n.tr("宏"), I18n.tr("设备设置")];
     spacing: 16px;
 
     VerticalLayout {
@@ -50,7 +51,7 @@ export component Detail inherits HorizontalLayout {
                 Label { text: root.pages[root.page]; font-size: 18px; font-weight: 700; }
                 Label { text: root.error; horizontal-stretch: 1; horizontal-alignment: right; color: rgb(214, 69, 65); }
             }
-            if !root.connected: Label { text: "连接键盘后可用。"; vertical-stretch: 1; horizontal-alignment: center; opacity: 0.6; }
+            if !root.connected: Label { text: I18n.tr("连接键盘后可用。"); vertical-stretch: 1; horizontal-alignment: center; opacity: 0.6; }
             if root.connected && root.page == 0: VerticalLayout {
                 spacing: 14px;
                 alignment: start;
@@ -61,9 +62,9 @@ export component Detail inherits HorizontalLayout {
                     pending: root.pending;
                     picked(i) => { root.picked(i); }
                 }
-                Row { height: 28px; name: "固件"; value: root.firmware; }
-                Row { height: 28px; name: "回报率"; value: root.rate; }
-                Row { height: 28px; name: "灯光"; value: root.light; }
+                Row { height: 28px; name: I18n.tr("固件"); value: root.firmware; }
+                Row { height: 28px; name: I18n.tr("回报率"); value: root.rate; }
+                Row { height: 28px; name: I18n.tr("灯光"); value: root.light; }
             }
             if root.connected && root.page == 1: PerformancePage { vertical-stretch: 1; }
             if root.connected && root.page == 2: KeymapPage { vertical-stretch: 1; }
