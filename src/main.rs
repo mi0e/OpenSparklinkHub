@@ -2,6 +2,7 @@
 
 mod advanced;
 mod hid;
+mod i18n;
 mod keycodes;
 mod keymap;
 mod lighting;
@@ -12,6 +13,7 @@ mod update;
 mod win;
 
 use hidapi::{HidDevice, HidError};
+use i18n::{fill, tr};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{CloseRequestResponse, ComponentHandle, LogicalSize, ModelRc, PhysicalPosition, SharedString, Timer, VecModel, invoke_from_event_loop};
@@ -23,6 +25,7 @@ use tray_icon::{
 use windows_sys::Win32::Foundation::HWND;
 
 slint::slint! {
+    export { I18n } from "../ui/i18n.slint";
     export { Widget } from "../ui/widget.slint";
     export { Board, Key, KeycodeData, Keycode } from "../ui/keyboard.slint";
     export { PerformanceData } from "../ui/performance.slint";
@@ -78,7 +81,7 @@ impl ProfileMenu {
                 .map(|(i, name)| CheckMenuItem::with_id(format!("profile{i}"), name.replace('&', "&&"), true, false, None))
                 .collect();
             if names.is_empty() {
-                self.items.push(CheckMenuItem::new("未连接键盘", false, false, None));
+                self.items.push(CheckMenuItem::new(tr("未连接键盘"), false, false, None));
             }
             for (i, item) in self.items.iter().enumerate() {
                 let _ = self.menu.insert(item, i);
@@ -153,7 +156,7 @@ pub fn run<T: Send + 'static>(
         with_widget(move |w| {
             let (value, error) = match result {
                 Ok(Some(v)) => (Some(v), String::new()),
-                Ok(None) => (None, "键盘已断开".into()),
+                Ok(None) => (None, tr("键盘已断开").into()),
                 Err(e) => (None, e.to_string()),
             };
             w.set_error(error.into());
@@ -199,9 +202,9 @@ fn load_page(w: &Widget) {
 fn show_status(w: &Widget, result: Result<Option<hid::Status>, String>, quiet: bool) {
     let blank = || hid::Status { firmware: "—".into(), rate: "—".into(), light: "—".into(), ..Default::default() };
     let (connected, detail, s) = match result {
-        Ok(Some(s)) => (true, format!("固件 {}", s.firmware), s),
-        Ok(None) => (false, "插入后自动识别".into(), hid::Status { name: "未连接键盘".into(), ..blank() }),
-        Err(e) => (false, e, hid::Status { name: "通信失败".into(), ..blank() }),
+        Ok(Some(s)) => (true, fill("固件 {}", &[&s.firmware]), s),
+        Ok(None) => (false, tr("插入后自动识别").into(), hid::Status { name: tr("未连接键盘").into(), ..blank() }),
+        Err(e) => (false, e, hid::Status { name: tr("通信失败").into(), ..blank() }),
     };
     let reload = !quiet || !w.get_connected();
     w.set_connected(connected);
@@ -233,6 +236,7 @@ fn open() {
         return send(Job::Hotplug); // 不打断正在编辑的内容
     }
     let widget = Widget::new().expect("无法创建窗口");
+    i18n::bind(&widget);
     widget.on_refresh(refresh);
     widget.on_page_opened(|| with_widget(load_page));
     keycodes::bind(&widget);
@@ -293,12 +297,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !win::single_instance(|| { let _ = invoke_from_event_loop(open); }) {
         return Ok(());
     }
-    let autostart = CheckMenuItem::with_id("autostart", "开机自启", true, win::autostart_enabled(), None);
+    let autostart = CheckMenuItem::with_id("autostart", tr("开机自启"), true, win::autostart_enabled(), None);
     let menu = Menu::with_items(&[
         &PredefinedMenuItem::separator(),
-        &MenuItem::with_id("open", "打开", true, None),
+        &MenuItem::with_id("open", tr("打开"), true, None),
         &autostart,
-        &MenuItem::with_id("quit", "退出", true, None),
+        &MenuItem::with_id("quit", tr("退出"), true, None),
     ])?;
     thread_local!(static AUTOSTART: RefCell<Option<CheckMenuItem>> = const { RefCell::new(None) });
     AUTOSTART.set(Some(autostart));

@@ -1,6 +1,8 @@
 import { Theme, Label, Clickable, TextButton } from "controls.slint";
 import { KeyPicker } from "keyboard.slint";
+import { Chip } from "keymap.slint";
 import { ListView, ComboBox, SpinBox } from "std-widgets.slint";
+import { I18n } from "i18n.slint";
 
 export struct MacroEntry { name: string, count: int, dirty: bool }
 export struct MacroAction { name: string, code: int, down: bool, delay: int }
@@ -15,12 +17,14 @@ export global MacrosData {
     in property <int> total;
     in property <bool> dirty;
     in-out property <int> mode;
+    /// 1 到 9999，65535 表示无限循环
     in-out property <int> repeat: 1;
     in-out property <int> delay;
     callback choose(int);
     callback choose-action(int);
     callback set-mode(int);
     callback set-repeat(int);
+    callback toggle-endless;
     callback set-delay(int);
     /// 添加（false）或替换（true）按键
     callback set-key(int, bool);
@@ -42,15 +46,15 @@ export component MacrosPage inherits VerticalLayout {
     if root.picking: HorizontalLayout {
         height: 30px;
         spacing: 12px;
-        Label { text: root.replacing ? "选择新的按键" : "选择要添加的按键"; font-size: 14px; font-weight: 700; }
+        Label { text: root.replacing ? I18n.tr("选择新的按键") : I18n.tr("选择要添加的按键"); font-size: 14px; font-weight: 700; }
         Label {
             horizontal-stretch: 1;
-            text: "宏只能使用“基础”分类里的键盘按键。";
+            text: I18n.tr("宏只能使用“基础”分类里的键盘按键。");
             font-size: 12px;
             opacity: root.refused ? 1 : 0.6;
             color: root.refused ? rgb(214, 69, 65) : Theme.text;
         }
-        TextButton { label: "取消"; clicked => { root.picking = false; } }
+        TextButton { label: I18n.tr("取消"); clicked => { root.picking = false; } }
     }
     if root.picking: KeyPicker {
         vertical-stretch: 1;
@@ -75,14 +79,14 @@ export component MacrosPage inherits VerticalLayout {
                     property <bool> current: i == MacrosData.current;
                     y: 0;
                     height: 29px;
-                    label: m.name + "，" + m.count + " 个动作" + (m.dirty ? "，未保存" : "") + (current ? "，当前" : "");
+                    label: I18n.fill("{}，{} 个动作", [m.name, m.count]) + (m.dirty ? I18n.tr("，未保存") : "") + (current ? I18n.tr("，当前") : "");
                     background: current ? Theme.accent : self.lit ? Theme.hover : Theme.card;
                     clicked => { MacrosData.choose(i); }
                     HorizontalLayout {
                         padding-left: 10px;
                         padding-right: 10px;
                         Label { text: m.name; font-size: 12px; horizontal-stretch: 1; color: current ? white : Theme.text; }
-                        Label { text: m.dirty ? "未保存" : m.count > 0 ? m.count : ""; font-size: 11px; opacity: 0.8; color: current ? white : Theme.text; }
+                        Label { text: m.dirty ? I18n.tr("未保存") : m.count > 0 ? m.count : ""; font-size: 11px; opacity: 0.8; color: current ? white : Theme.text; }
                     }
                 }
             }
@@ -93,29 +97,37 @@ export component MacrosPage inherits VerticalLayout {
             HorizontalLayout {
                 height: 32px;
                 spacing: 8px;
-                Label { text: "触发方式"; font-size: 12px; }
+                Label { text: I18n.tr("触发方式"); font-size: 12px; }
                 ComboBox {
                     horizontal-stretch: 1;
                     enabled: MacrosData.macros.length > 0;
                     model: [
-                        "点击执行，执行中再次点击无效",
-                        "点击执行，执行中再次点击则重新执行",
-                        "点击执行，执行中再次点击则立即停止",
-                        "点击执行，执行中再次点击则完成本次后停止",
-                        "按住循环执行，松开立即停止",
-                        "按住循环执行，松开后完成本次再停止",
+                        I18n.tr("点击执行，执行中再次点击无效"),
+                        I18n.tr("点击执行，执行中再次点击则重新执行"),
+                        I18n.tr("点击执行，执行中再次点击则立即停止"),
+                        I18n.tr("点击执行，执行中再次点击则完成本次后停止"),
+                        I18n.tr("按住循环执行，松开立即停止"),
+                        I18n.tr("按住循环执行，松开后完成本次再停止"),
                     ];
                     current-index <=> MacrosData.mode;
                     selected => { MacrosData.set-mode(self.current-index); }
                 }
-                if MacrosData.mode < 4: Label { text: "重复次数"; font-size: 12px; }
-                if MacrosData.mode < 4: SpinBox {
+                if MacrosData.mode < 4: Label { text: I18n.tr("重复次数"); font-size: 12px; }
+                if MacrosData.mode < 4 && MacrosData.repeat <= 9999: SpinBox {
                     width: 96px;
                     enabled: MacrosData.macros.length > 0;
                     minimum: 1;
                     maximum: 9999;
                     value <=> MacrosData.repeat;
                     edited(v) => { MacrosData.set-repeat(v); }
+                }
+                // 只有这两种模式再按一次能停下
+                if MacrosData.mode == 2 || MacrosData.mode == 3: Chip {
+                    label: I18n.tr("无限");
+                    active: MacrosData.repeat > 9999;
+                    accessible-checkable: true;
+                    accessible-checked: self.active;
+                    clicked => { MacrosData.toggle-endless(); }
                 }
             }
             Rectangle {
@@ -128,7 +140,7 @@ export component MacrosPage inherits VerticalLayout {
                     height: 100%;
                     horizontal-alignment: center;
                     opacity: 0.6;
-                    text: "还没有动作，点“添加按键”开始。";
+                    text: I18n.tr("还没有动作，点“添加按键”开始。");
                 }
                 // 列表绘制后才知道新的内容高度，等它更新后再滚动到选中的动作
                 follow := Timer {
@@ -154,7 +166,7 @@ export component MacrosPage inherits VerticalLayout {
                             property <bool> current: i == MacrosData.selected;
                             y: 0;
                             height: 27px;
-                            label: "第 " + (i + 1) + " 个动作，" + (a.down ? "按下 " : "抬起 ") + a.name + "，延迟 " + a.delay + " 毫秒" + (current ? "，已选中" : "");
+                            label: I18n.fill(a.down ? "第 {} 个动作，按下 {}，延迟 {} 毫秒" : "第 {} 个动作，抬起 {}，延迟 {} 毫秒", [i + 1, a.name, a.delay]) + (current ? I18n.tr("，已选中") : "");
                             background: current ? Theme.accent.with-alpha(0.25) : self.lit ? Theme.hover : transparent;
                             clicked => { MacrosData.choose-action(i); }
                             HorizontalLayout {
@@ -162,7 +174,7 @@ export component MacrosPage inherits VerticalLayout {
                                 padding-right: 14px;
                                 spacing: 10px;
                                 Label { width: 34px; text: i + 1; font-size: 11px; opacity: 0.5; }
-                                Label { width: 56px; text: a.down ? "↓ 按下" : "↑ 抬起"; font-size: 12px; color: a.down ? Theme.accent : Theme.text; }
+                                Label { width: 56px; text: a.down ? I18n.tr("↓ 按下") : I18n.tr("↑ 抬起"); font-size: 12px; color: a.down ? Theme.accent : Theme.text; }
                                 Label { horizontal-stretch: 1; text: a.name; font-weight: 600; }
                                 Label { text: a.delay + " ms"; font-size: 12px; opacity: 0.7; }
                             }
@@ -173,13 +185,13 @@ export component MacrosPage inherits VerticalLayout {
             HorizontalLayout {
                 height: 32px;
                 spacing: 6px;
-                TextButton { label: root.action.down ? "改为抬起" : "改为按下"; enabled: MacrosData.selected >= 0; clicked => { MacrosData.flip(); } }
-                TextButton { label: "换键"; enabled: MacrosData.selected >= 0; clicked => { root.replacing = true; root.refused = false; root.picking = true; } }
-                TextButton { label: "上移"; enabled: MacrosData.selected > 0; clicked => { MacrosData.move(-1); } }
-                TextButton { label: "下移"; enabled: MacrosData.selected >= 0 && MacrosData.selected < MacrosData.actions.length - 1; clicked => { MacrosData.move(1); } }
-                TextButton { label: "删除"; enabled: MacrosData.selected >= 0; clicked => { MacrosData.remove(); } }
+                TextButton { label: root.action.down ? I18n.tr("改为抬起") : I18n.tr("改为按下"); enabled: MacrosData.selected >= 0; clicked => { MacrosData.flip(); } }
+                TextButton { label: I18n.tr("换键"); enabled: MacrosData.selected >= 0; clicked => { root.replacing = true; root.refused = false; root.picking = true; } }
+                TextButton { label: I18n.tr("上移"); enabled: MacrosData.selected > 0; clicked => { MacrosData.move(-1); } }
+                TextButton { label: I18n.tr("下移"); enabled: MacrosData.selected >= 0 && MacrosData.selected < MacrosData.actions.length - 1; clicked => { MacrosData.move(1); } }
+                TextButton { label: I18n.tr("删除"); enabled: MacrosData.selected >= 0; clicked => { MacrosData.remove(); } }
                 Rectangle { horizontal-stretch: 1; }
-                Label { text: "之后延迟"; font-size: 12px; }
+                Label { text: I18n.tr("之后延迟"); font-size: 12px; }
                 SpinBox {
                     width: 104px;
                     enabled: MacrosData.selected >= 0;
@@ -193,20 +205,20 @@ export component MacrosPage inherits VerticalLayout {
             HorizontalLayout {
                 height: 30px;
                 spacing: 6px;
-                TextButton { label: "添加按键"; enabled: MacrosData.macros.length > 0; clicked => { root.replacing = false; root.refused = false; root.picking = true; } }
-                TextButton { label: "清空"; enabled: MacrosData.actions.length > 0; clicked => { MacrosData.clear(); } }
+                TextButton { label: I18n.tr("添加按键"); enabled: MacrosData.macros.length > 0; clicked => { root.replacing = false; root.refused = false; root.picking = true; } }
+                TextButton { label: I18n.tr("清空"); enabled: MacrosData.actions.length > 0; clicked => { MacrosData.clear(); } }
                 Label {
                     horizontal-stretch: 1;
                     horizontal-alignment: center;
                     font-size: 12px;
                     opacity: MacrosData.used > MacrosData.total ? 1 : 0.6;
                     color: MacrosData.used > MacrosData.total ? rgb(214, 69, 65) : Theme.text;
-                    text: "已用 " + MacrosData.used + " / " + MacrosData.total + " 个动作";
+                    text: I18n.fill("已用 {} / {} 个动作", [MacrosData.used, MacrosData.total]);
                 }
-                TextButton { label: "放弃更改"; enabled: MacrosData.dirty; clicked => { MacrosData.revert(); } }
-                TextButton { label: "保存到键盘"; primary: true; enabled: MacrosData.dirty && MacrosData.used <= MacrosData.total; clicked => { MacrosData.save(); } }
+                TextButton { label: I18n.tr("放弃更改"); enabled: MacrosData.dirty; clicked => { MacrosData.revert(); } }
+                TextButton { label: I18n.tr("保存到键盘"); primary: true; enabled: MacrosData.dirty && MacrosData.used <= MacrosData.total; clicked => { MacrosData.save(); } }
             }
-            Label { text: "保存后，还要在「改键」页把「" + MacrosData.macros[MacrosData.current].name + "」绑定到按键才能触发。"; font-size: 12px; opacity: 0.6; }
+            Label { text: I18n.fill("保存后，还要在「改键」页把「{}」绑定到按键才能触发。", [MacrosData.macros[MacrosData.current].name]); font-size: 12px; opacity: 0.6; }
         }
     }
 }

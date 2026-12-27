@@ -1,5 +1,6 @@
 import { Theme, Label, Clickable } from "controls.slint";
 import { Keyboard, KeyPicker } from "keyboard.slint";
+import { I18n } from "i18n.slint";
 
 /// 文字按钮；active 表示当前选中。
 export component Chip inherits Clickable {
@@ -39,14 +40,14 @@ export component KeymapPage inherits VerticalLayout {
     HorizontalLayout {
         height: 30px;
         spacing: 6px;
-        for name[i] in ["默认层", "Fn1", "Fn2", "Fn3"]: Chip {
+        for name[i] in [I18n.tr("默认层"), "Fn1", "Fn2", "Fn3"]: Chip {
             label: name;
             active: i == KeymapData.layer;
             clicked => { KeymapData.set-layer(i); }
         }
         Rectangle { horizontal-stretch: 1; }
-        Chip { label: "恢复此键默认"; enabled: KeymapData.can-restore-key; clicked => { KeymapData.restore-key(); } }
-        Chip { label: "恢复本层默认"; enabled: KeymapData.can-restore-layer; clicked => { KeymapData.restore-layer(); } }
+        Chip { label: I18n.tr("恢复此键默认"); enabled: KeymapData.can-restore-key; clicked => { KeymapData.restore-key(); } }
+        Chip { label: I18n.tr("恢复本层默认"); enabled: KeymapData.can-restore-layer; clicked => { KeymapData.restore-layer(); } }
     }
     HorizontalLayout {
         alignment: center;
@@ -62,8 +63,8 @@ export component KeymapPage inherits VerticalLayout {
         height: 30px;
         spacing: 6px;
         Label { text: KeymapData.confirm; horizontal-stretch: 1; color: rgb(214, 120, 30); }
-        Chip { label: "取消"; clicked => { KeymapData.answer(false); } }
-        Chip { label: "确定"; active: true; clicked => { KeymapData.answer(true); } }
+        Chip { label: I18n.tr("取消"); clicked => { KeymapData.answer(false); } }
+        Chip { label: I18n.tr("确定"); active: true; clicked => { KeymapData.answer(true); } }
     }
     if KeymapData.current >= 0: KeyPicker {
         vertical-stretch: 1;
@@ -72,7 +73,7 @@ export component KeymapPage inherits VerticalLayout {
     }
     if KeymapData.current < 0: Label {
         vertical-stretch: 1;
-        text: "点选上方的一个键，再选择新的键码。";
+        text: I18n.tr("点选上方的一个键，再选择新的键码。");
         horizontal-alignment: center;
         opacity: 0.6;
     }

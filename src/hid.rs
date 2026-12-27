@@ -1,4 +1,5 @@
 //! Sparklink 键盘协议：64 字节报文、报告 ID 0、小端。键盘会自行保存改动，没有单独的保存命令。
+use crate::i18n::{fill, tr};
 use hidapi::{HidApi, HidDevice, HidError};
 use std::time::{Duration, Instant};
 
@@ -54,10 +55,10 @@ pub fn exchange(dev: &HidDevice, cmd: &[u8], echo: usize) -> Result<[u8; 64], Hi
         }
         // 固件把回显的第 2 或第 3 字节换成 FF，表示不支持该命令
         if n == 64 && buf[0] == cmd[0] && (buf[1] == 0xFF || buf[1] == cmd[1] && buf[2] == 0xFF) {
-            return Err(error(format!("键盘不支持命令 {cmd:02X?}")));
+            return Err(error(fill("键盘不支持命令 {}", &[&format!("{cmd:02X?}")])));
         }
     }
-    Err(error(format!("键盘未响应命令 {cmd:02X?}")))
+    Err(error(fill("键盘未响应命令 {}", &[&format!("{cmd:02X?}")])))
 }
 
 pub fn error(message: String) -> HidError {
@@ -69,19 +70,19 @@ fn firmware(r: &[u8; 64]) -> String {
 }
 
 fn rate(r: &[u8; 64]) -> String {
-    RATES.get(r[3] as usize).map_or_else(|| format!("未知 ({})", r[3]), |s| s.to_string())
+    RATES.get(r[3] as usize).map_or_else(|| fill("未知 ({})", &[&r[3]]), |s| s.to_string())
 }
 
 fn profile_name(index: u8, r: &[u8; 64]) -> String {
     let name: Vec<u8> = r[4..36].iter().copied().filter(|b| *b != 0).collect();
     match String::from_utf8(name) {
         Ok(s) if !s.trim().is_empty() => s,
-        _ => format!("配置 {}", index as u32 + 1),
+        _ => fill("配置 {}", &[&(index as u32 + 1)]),
     }
 }
 
 fn light(r: &[u8; 64]) -> String {
-    if r[4] == 0 { "关闭".into() } else { format!("亮度 {}", r[6]) }
+    if r[4] == 0 { tr("关闭").into() } else { fill("亮度 {}", &[&r[6]]) }
 }
 
 /// 布局的每一项是 2 字节：高 5 位行、中 7 位列（都以 1/4 键为单位）、低 4 位键宽代码。
@@ -119,7 +120,7 @@ pub fn switch_profile(index: u8) -> Result<Option<Status>, HidError> {
         query(dev, &[2, 3, 2, index])?;
         std::thread::sleep(Duration::from_millis(500)); // 键盘载入配置需要时间，网页驱动也等这么久
         let s = status(dev, name)?;
-        if s.active == index { Ok(s) } else { Err(error(format!("键盘仍在使用配置 {}", s.active as u32 + 1))) }
+        if s.active == index { Ok(s) } else { Err(error(fill("键盘仍在使用配置 {}", &[&(s.active as u32 + 1)]))) }
     })
 }
 
@@ -133,7 +134,7 @@ pub fn with_device<T>(work: impl FnOnce(&HidDevice, &str) -> Result<T, HidError>
         return Ok(None);
     };
     let dev = info.open_device(&api)?;
-    work(&dev, info.product_string().unwrap_or("Sparklink 键盘")).map(Some)
+    work(&dev, info.product_string().unwrap_or(tr("Sparklink 键盘"))).map(Some)
 }
 
 fn status(dev: &HidDevice, name: &str) -> Result<Status, HidError> {

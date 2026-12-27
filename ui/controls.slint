@@ -1,4 +1,5 @@
 import { Palette } from "std-widgets.slint";
+import { I18n } from "i18n.slint";
 
 export global Theme {
     out property <color> accent: rgb(91, 108, 255);
@@ -78,7 +79,7 @@ export component ProfilePicker inherits HorizontalLayout {
     spacing: 6px;
     for name[i] in root.profiles: Clickable {
         property <bool> current: i == (root.pending >= 0 ? root.pending : root.active);
-        label: current ? "配置 " + name + "，当前" : "切换到配置 " + name;
+        label: I18n.fill(current ? "配置 {}，当前" : "切换到配置 {}", [name]);
         enabled: root.pending < 0 && !current;
         horizontal-stretch: 1;
         preferred-width: 0px;
@@ -88,6 +89,7 @@ export component ProfilePicker inherits HorizontalLayout {
         clicked => { root.picked(i); }
         Label {
             width: parent.width - 8px;
+            height: 100%; // 高度留足：名称要用备用字体时行高略大，刚好贴合的话 Slint 会整行不画
             text: name;
             font-size: 12px;
             horizontal-alignment: center;

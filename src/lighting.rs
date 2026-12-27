@@ -1,5 +1,5 @@
 //! 灯光页。
-use crate::{Board, LightingData, Widget, hid};
+use crate::{Board, LightingData, Widget, hid, i18n::{fill, tr}};
 use hidapi::{HidDevice, HidError};
 use slint::{Color, ComponentHandle, Model};
 use std::cell::{Cell, RefCell};
@@ -93,7 +93,7 @@ fn read_custom(dev: &HidDevice, area: &Area) -> Result<Vec<u8>, HidError> {
 
 fn read(dev: &HidDevice, area: u8) -> Result<State, HidError> {
     let areas = parse_areas(&hid::query(dev, &[2, 8, 0])?);
-    let area = areas.iter().find(|a| a.index == area).or(areas.first()).cloned().ok_or_else(|| hid::error("键盘没有灯光".into()))?;
+    let area = areas.iter().find(|a| a.index == area).or(areas.first()).cloned().ok_or_else(|| hid::error(tr("键盘没有灯光").into()))?;
     Ok(State {
         // 较老的固件没有这两个查询，等同于普通单灯
         double: hid::query(dev, &[2, 0x0A, 0]).is_ok_and(|r| r[3] == 1),
@@ -116,7 +116,7 @@ fn edit<const N: usize>(dev: &HidDevice, area: u8, kind: u8, f: impl FnOnce(&mut
         return Ok(());
     }
     hid::query(dev, &[&[5, 2, area, kind], &new[..]].concat())?;
-    if part::<N>(dev, area, kind)? == new { Ok(()) } else { Err(hid::error("键盘没有接受这次灯光改动".into())) }
+    if part::<N>(dev, area, kind)? == new { Ok(()) } else { Err(hid::error(tr("键盘没有接受这次灯光改动").into())) }
 }
 
 fn write_custom(dev: &HidDevice, area: &Area, leds: &[usize], color: Option<[u8; 3]>) -> Result<(), HidError> {
@@ -136,7 +136,7 @@ fn write_custom(dev: &HidDevice, area: &Area, leds: &[usize], color: Option<[u8;
             return Ok(());
         }
     }
-    Err(hid::error("键盘没有接受自定义灯光".into()))
+    Err(hid::error(tr("键盘没有接受自定义灯光").into()))
 }
 
 fn show(w: &Widget, s: State) {
@@ -144,7 +144,7 @@ fn show(w: &Widget, s: State) {
     let [power, mode, brightness, speed, direction, preset] = s.base;
     let main = s.area.index == MAIN;
     if main {
-        w.set_light(if power == 0 { "关闭".into() } else { slint::format!("亮度 {brightness}") });
+        w.set_light(if power == 0 { tr("关闭").into() } else { fill("亮度 {}", &[&brightness]).into() });
     }
     let (cells, space) = if main { cells(&crate::keys(), s.space_leds) } else { (vec![], None) };
     let color = |c: &[u8]| Color::from_rgb_u8(c[2], c[1], c[0]);
@@ -159,7 +159,7 @@ fn show(w: &Widget, s: State) {
     data.set_space(space.map_or(-1, |i| i as i32));
     data.set_key_cells(if main { crate::keys().len() } else { 0 } as i32);
     data.set_cells(cells.len() as i32);
-    data.set_areas(crate::model(s.areas.iter().map(|a| if a.index == MAIN { "主键盘".into() } else { slint::format!("装饰灯 {}", a.index) })));
+    data.set_areas(crate::model(s.areas.iter().map(|a| if a.index == MAIN { tr("主键盘").into() } else { fill("装饰灯 {}", &[&a.index]).into() })));
     data.set_area(s.areas.iter().position(|a| *a == s.area).unwrap_or(0) as i32);
     data.set_double(main && s.double);
     // 网页把未知的开关值当作全开

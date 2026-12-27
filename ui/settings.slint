@@ -1,6 +1,7 @@
 import { LineEdit } from "std-widgets.slint";
 import { Theme, Label, TextButton } from "controls.slint";
 import { Choices } from "lighting.slint";
+import { I18n } from "i18n.slint";
 
 export global SettingsData {
     in property <string> model;
@@ -59,9 +60,9 @@ export component SettingsPage inherits VerticalLayout {
             padding-right: 14px;
             spacing: 24px;
             for item in [
-                { name: "型号", value: SettingsData.model },
-                { name: "固件（升级请使用网页驱动）", value: SettingsData.firmware },
-                { name: "序列号", value: SettingsData.serial },
+                { name: I18n.tr("型号"), value: SettingsData.model },
+                { name: I18n.tr("固件（升级请使用网页驱动）"), value: SettingsData.firmware },
+                { name: I18n.tr("序列号"), value: SettingsData.serial },
             ]: VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 1;
@@ -73,8 +74,8 @@ export component SettingsPage inherits VerticalLayout {
     if SettingsData.model != "": VerticalLayout {
         spacing: 16px;
         Item {
-            name: "回报率";
-            hint: SettingsData.busy ? "正在写入…" : "切换时键盘可能短暂断开";
+            name: I18n.tr("回报率");
+            hint: SettingsData.busy ? I18n.tr("正在写入…") : I18n.tr("切换时键盘可能短暂断开");
             Choices {
                 names: SettingsData.rates;
                 current: SettingsData.rate;
@@ -83,8 +84,8 @@ export component SettingsPage inherits VerticalLayout {
             }
         }
         Item {
-            name: "系统布局";
-            hint: "两套键位分开保存";
+            name: I18n.tr("系统布局");
+            hint: I18n.tr("两套键位分开保存");
             Choices {
                 names: ["Windows", "macOS"];
                 current: SettingsData.system;
@@ -93,8 +94,8 @@ export component SettingsPage inherits VerticalLayout {
             }
         }
         if SettingsData.has-sleep: Item {
-            name: "灯光休眠";
-            hint: "无操作多少分钟后熄灯";
+            name: I18n.tr("灯光休眠");
+            hint: I18n.tr("无操作多少分钟后熄灯");
             Choices {
                 names: SettingsData.sleeps;
                 current: SettingsData.sleep;
@@ -103,19 +104,19 @@ export component SettingsPage inherits VerticalLayout {
             }
         }
         if SettingsData.has-shake: Item {
-            name: "防自显";
-            hint: "即防抖优化";
+            name: I18n.tr("防自显");
+            hint: I18n.tr("即防抖优化");
             Choices {
-                names: ["关闭", "开启"];
+                names: [I18n.tr("关闭"), I18n.tr("开启")];
                 current: SettingsData.shake;
                 enabled: !SettingsData.busy;
                 picked(i) => { SettingsData.set-shake(i); }
             }
-            Label { text: "关闭后在极限精度下按键可能自己触发，请谨慎；断电后会恢复为开启。"; font-size: 11px; opacity: 0.6; }
+            Label { text: I18n.tr("关闭后在极限精度下按键可能自己触发，请谨慎；断电后会恢复为开启。"); font-size: 11px; opacity: 0.6; }
         }
         Item {
-            name: "配置重命名";
-            hint: "汉字、字母、数字";
+            name: I18n.tr("配置重命名");
+            hint: I18n.tr("汉字、字母、数字");
             Choices {
                 names: SettingsData.profiles;
                 current: root.editing;
@@ -127,33 +128,33 @@ export component SettingsPage inherits VerticalLayout {
                     property <string> original: SettingsData.profiles[root.editing];
                     init => { self.text = self.original; }
                     changed original => { self.text = self.original; }
-                    placeholder-text: "新名称";
+                    placeholder-text: I18n.tr("新名称");
                     edited(text) => { if (SettingsData.clean-name(text) != text) { self.text = SettingsData.clean-name(text); } }
                     accepted => { save.clicked(); }
                 }
                 save := TextButton {
                     width: 84px;
                     height: 32px;
-                    label: "保存名称";
+                    label: I18n.tr("保存名称");
                     enabled: !SettingsData.busy && edit.text != "" && edit.text != edit.original;
                     clicked => { if (self.enabled) { SettingsData.rename(root.editing, edit.text); } }
                 }
             }
         }
         Item {
-            name: "恢复出厂设置";
-            hint: "无法撤销";
+            name: I18n.tr("恢复出厂设置");
+            hint: I18n.tr("无法撤销");
             HorizontalLayout {
                 spacing: 8px;
                 Label {
                     horizontal-stretch: 1;
                     wrap: word-wrap;
                     font-size: 12px;
-                    text: root.confirming ? "将清除全部 4 个配置的键位、触发性能、灯光、高级键、宏，以及轴体校准。确定继续吗？" : "清除键盘里的所有设置，包括全部 4 个配置。";
+                    text: root.confirming ? I18n.tr("将清除全部 4 个配置的键位、触发性能、灯光、高级键、宏，以及轴体校准。确定继续吗？") : I18n.tr("清除键盘里的所有设置，包括全部 4 个配置。");
                 }
-                if root.confirming: TextButton { width: 72px; label: "取消"; clicked => { root.confirming = false; } }
-                if root.confirming: TextButton { width: 96px; label: "确认清除"; primary: true; clicked => { root.confirming = false; SettingsData.factory-reset(); } }
-                if !root.confirming: TextButton { width: 96px; label: "恢复出厂…"; enabled: !SettingsData.busy; clicked => { root.confirming = true; } }
+                if root.confirming: TextButton { width: 72px; label: I18n.tr("取消"); clicked => { root.confirming = false; } }
+                if root.confirming: TextButton { width: 96px; label: I18n.tr("确认清除"); primary: true; clicked => { root.confirming = false; SettingsData.factory-reset(); } }
+                if !root.confirming: TextButton { width: 96px; label: I18n.tr("恢复出厂…"); enabled: !SettingsData.busy; clicked => { root.confirming = true; } }
             }
         }
     }
